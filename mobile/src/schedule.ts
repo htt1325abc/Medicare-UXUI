@@ -6,6 +6,7 @@ export const canComplete = (a: Item, t: Time) =>
   a.queue_state === 'in_progress' && a.status === 'confirmed' && a.day + a.hour <= t.day + t.clock
 export const byTime = (a: Item, b: Item) => (a.day + a.hour).localeCompare(b.day + b.hour)
 export const upcoming = (a: Item, t: Time) =>
+  !a.affected &&
   !queueActive(a) &&
   a.queue_state !== 'no_show' &&
   ['confirmed', 'pending', 'held'].includes(a.status) &&
@@ -13,7 +14,10 @@ export const upcoming = (a: Item, t: Time) =>
 export const nextVisit = (items: Item[], t: Time) =>
   items.filter((a) => a.status === 'confirmed' && upcoming(a, t)).sort(byTime)[0]
 export const collectible = (a: Item) =>
-  a.queue_state !== 'no_show' && a.payment === 'unpaid' && ['confirmed', 'completed'].includes(a.status)
+  !a.affected &&
+  a.queue_state !== 'no_show' &&
+  a.payment === 'unpaid' &&
+  ['confirmed', 'completed'].includes(a.status)
 export const opening = (s: Item, t: Time) => s.enabled && !s.taken && s.day + s.hour > t.day + t.clock
 export const shiftDay = (day: string, n: number) =>
   new Date(Date.parse(day) + n * 86400000).toISOString().slice(0, 10)
@@ -47,6 +51,7 @@ export const currentTicket = (visits: Item[], t: Time) =>
   visits
     .filter(
       (a) =>
+        !a.affected &&
         a.status === 'confirmed' &&
         (['called', 'in_progress'].includes(a.queue_state) ||
           (a.day === t.day && (queueActive(a) || arrivalDelta(a, t) >= -30))),

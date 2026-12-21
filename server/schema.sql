@@ -98,3 +98,38 @@ CREATE TABLE IF NOT EXISTS reminder_logs (
 ALTER TABLE follow_ups ENABLE ROW LEVEL SECURITY;
 ALTER TABLE reminder_plans ENABLE ROW LEVEL SECURITY;
 ALTER TABLE reminder_logs ENABLE ROW LEVEL SECURITY;
+
+-- Explicit ranges in the clinic's local calendar. Repeating shifts add slots, never erase bookings.
+CREATE TABLE IF NOT EXISTS shift_templates (
+ id serial PRIMARY KEY, doctor int NOT NULL REFERENCES doctors, weekdays int[] NOT NULL, hours text[] NOT NULL,
+ starts text NOT NULL, ends text NOT NULL, created timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS time_off (
+ id serial PRIMARY KEY, doctor int NOT NULL REFERENCES doctors, starts text NOT NULL, ends text NOT NULL,
+ first_hour text NOT NULL, last_hour text NOT NULL, state text NOT NULL DEFAULT 'pending' CHECK(state in ('pending','approved','rejected')),
+ reviewer int REFERENCES accounts, created timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS off_dates ON time_off(doctor,starts,ends) WHERE state='approved';
+CREATE TABLE IF NOT EXISTS change_requests (
+ appointment int PRIMARY KEY REFERENCES appointments, alternatives int[] NOT NULL,
+ state text NOT NULL CHECK(state IN ('sent','declined','contact','moved')), version int NOT NULL DEFAULT 1
+);
+CREATE TABLE IF NOT EXISTS waitlist_entries (
+ id serial PRIMARY KEY, patient int NOT NULL REFERENCES accounts, doctor int NOT NULL REFERENCES doctors,
+ starts text NOT NULL, ends text NOT NULL, period text NOT NULL CHECK(period in ('am','pm','evening')),
+ created timestamptz NOT NULL DEFAULT now(), state text NOT NULL DEFAULT 'waiting'
+ CHECK(state IN ('waiting','offered','accepted','declined','expired','cancelled'))
+);
+CREATE UNIQUE INDEX IF NOT EXISTS one_wait ON waitlist_entries(patient,doctor) WHERE state IN ('waiting','offered');
+CREATE TABLE IF NOT EXISTS slot_offers (
+ id serial PRIMARY KEY, entry int UNIQUE NOT NULL REFERENCES waitlist_entries, slot int NOT NULL REFERENCES slots,
+ expires timestamptz NOT NULL DEFAULT now()+interval '5 minutes',
+ state text NOT NULL DEFAULT 'offered' CHECK(state IN ('offered','accepted','expired','declined')),
+ appointment int UNIQUE REFERENCES appointments
+);
+CREATE UNIQUE INDEX IF NOT EXISTS one_offer ON slot_offers(slot) WHERE state='offered';
+ALTER TABLE shift_templates ENABLE ROW LEVEL SECURITY;
+ALTER TABLE time_off ENABLE ROW LEVEL SECURITY;
+ALTER TABLE change_requests ENABLE ROW LEVEL SECURITY;
+ALTER TABLE waitlist_entries ENABLE ROW LEVEL SECURITY;
+ALTER TABLE slot_offers ENABLE ROW LEVEL SECURITY;

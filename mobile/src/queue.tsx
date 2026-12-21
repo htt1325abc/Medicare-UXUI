@@ -312,6 +312,7 @@ export function Queue() {
   const [group, select] = useScreenValue('group', 'Tất cả')
   const today = d.appointments.filter(
     (a) =>
+      !a.affected &&
       (a.day === d.day || ['called', 'in_progress'].includes(a.queue_state)) &&
       ['confirmed', 'completed'].includes(a.status),
   )

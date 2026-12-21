@@ -60,6 +60,7 @@ import {
   weekday,
   status,
 } from './ui'
+import { Reassign, ShiftLink } from './shifts'
 export function DayStrip({ days, day, set }: any) {
   return (
     <ScrollView
@@ -285,6 +286,11 @@ export function Visits() {
           <Empty>Hiện chưa có giờ trống.</Empty>
         )}
         {patient && (
+          <Btn kind="light" onPress={() => go('shifts', { doctor: doc.id })}>
+            Đợi giờ trống của bác sĩ
+          </Btn>
+        )}
+        {patient && (
           <Btn kind="light" icon={MessageCircle} onPress={() => go('chat', { id: doc.id })}>
             Nhắn tin với bác sĩ
           </Btn>
@@ -445,6 +451,11 @@ export function Visits() {
           >
             Ngày này chưa có giờ trống.
           </Empty>
+        )}
+        {patient && !p.move && !follow && (
+          <Link onPress={() => go('shifts', { doctor: doc.id, day })}>
+            Không có giờ phù hợp? Đăng ký đợi giờ
+          </Link>
         )}
         {!p.move && (
           <Field
@@ -700,6 +711,7 @@ export function Visits() {
             Đặt lịch mới
           </Btn>
         )}
+        {patient && <ShiftLink />}
         {list.map((x) => (
           <Visit key={x.id} a={x} />
         ))}
@@ -727,6 +739,7 @@ export function Visits() {
               onPress={async () => {
                 await run('seen', { id: x.id })
                 if (x.appointment) go('detail', { id: x.appointment })
+                else if (x.title === 'Đã có giờ trống') go('shifts')
                 else if (x.title === 'Tin nhắn mới') tab('consult')
               }}
               style={{ backgroundColor: x.seen ? 'white' : '#E1F4FF' }}
@@ -792,18 +805,22 @@ export function Visits() {
         <T w={700} style={flex}>
           MC-{a.id}
         </T>
-        <Tag value={(accepted && a.queue_state) || a.status} />
+        <Tag value={a.affected ? 'affected' : (accepted && a.queue_state) || a.status} />
       </View>
-      {patient && accepted && (a.day === d.day || a.queue_state === 'in_progress') ? (
+      {a.affected && <Reassign a={a} />}
+      {!a.affected && patient && accepted && (a.day === d.day || a.queue_state === 'in_progress') ? (
         <QueueTicket a={a} />
       ) : (
         profile
       )}
-      {!patient && accepted && (a.day === d.day || ['called', 'in_progress'].includes(a.queue_state)) && (
-        <Btn onPress={() => go('queue', { id: a.id })}>
-          {admin ? 'Mở quầy tiếp nhận' : 'Xem lượt tại phòng khám'}
-        </Btn>
-      )}
+      {!a.affected &&
+        !patient &&
+        accepted &&
+        (a.day === d.day || ['called', 'in_progress'].includes(a.queue_state)) && (
+          <Btn onPress={() => go('queue', { id: a.id })}>
+            {admin ? 'Mở quầy tiếp nhận' : 'Xem lượt tại phòng khám'}
+          </Btn>
+        )}
       <Card>
         <KV k="Người khám" v={a.patient_name} />
         <KV k="Ngày" v={date(a.day)} />
@@ -825,7 +842,7 @@ export function Visits() {
           </Link>
         ))}
       {a.status === 'held' && <Btn onPress={() => go('pay', { id: a.id })}>Tiếp tục thanh toán</Btn>}
-      {!patient && pending && (
+      {!a.affected && !patient && pending && (
         <View style={row}>
           <Btn style={flex} kind="danger" onPress={() => go('reject', p)}>
             Từ chối
@@ -840,7 +857,7 @@ export function Visits() {
           </Btn>
         </View>
       )}
-      {doctor && accepted && (
+      {!a.affected && doctor && accepted && (
         <>
           {canComplete(a, d) ? (
             <Btn icon={Stethoscope} onPress={() => go('exam', p)}>
@@ -857,7 +874,7 @@ export function Visits() {
           </Btn>
         </>
       )}
-      {!locked && (patient || admin) && (accepted || pending) && (
+      {!locked && (patient || (admin && !a.affected)) && (accepted || pending) && (
         <Btn kind="light" icon={CalendarClock} onPress={() => go('book', { move: a.id, id: a.doctor })}>
           Thay đổi lịch
         </Btn>

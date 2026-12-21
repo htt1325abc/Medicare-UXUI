@@ -17,6 +17,7 @@ const find = (p, label) => p.getByText(label, { exact: true }).first()
 const click = (p, label) => find(p, label).click()
 const see = (p, label) => find(p, label).waitFor()
 const shot = async (p, name) => {
+  if (process.env.SCREENSHOTS) await p.waitForTimeout(260)
   if (process.env.SCREENSHOTS)
     await p.screenshot({ path: require('node:path').join(process.env.SCREENSHOTS, name + '.png') })
 }
@@ -106,6 +107,29 @@ const shot = async (p, name) => {
     await click(p, 'Tiếp tục thanh toán')
     await click(p, 'Xác nhận đặt lịch')
     await see(p, 'Đã gửi yêu cầu đặt lịch')
+    await Promise.all(pages.map((page) => page.reload()))
+    await click(d, 'Ca làm và nghỉ phép')
+    await click(d, 'Xin nghỉ')
+    for (const [label, value] of [
+      ['Từ ngày', '2026-12-28'],
+      ['Đến hết ngày', '2026-12-28'],
+      ['Lượt đầu', '08:00'],
+      ['Lượt cuối', '08:00'],
+    ])
+      await d.getByLabel(label, { exact: true }).fill(value)
+    await click(d, 'Gửi yêu cầu nghỉ')
+    await click(a, 'Điều phối lịch')
+    await see(a, 'Duyệt nghỉ và đóng ca')
+    await shot(a, 'leave')
+    await click(a, 'Duyệt nghỉ và đóng ca')
+    await click(a, 'Chờ xếp lại')
+    await click(a, '08:30 · 28/12/2026')
+    await click(a, 'Gửi giờ thay thế')
+    await click(p, /^Chờ xếp lại · MC-/)
+    await see(p, 'Đổi sang 08:30 · 28/12/2026')
+    await shot(p, 'replacement')
+    await click(p, 'Đổi sang 08:30 · 28/12/2026')
+    await see(p, '08:30 · 30 phút')
     assert.deepEqual(errors, [])
     console.log('Web sample, checkin, call, skip, requeue, reconnect, exam, result passed')
   } catch (e) {

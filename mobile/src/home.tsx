@@ -1,3 +1,4 @@
+import { ShiftLink } from './shifts'
 import { QueueTicket } from './queue'
 import { currentTicket } from './schedule'
 import { periods, periodFor } from './schedule'
@@ -233,7 +234,9 @@ function options(d: State) {
 function PatientHome() {
   const { data: d, go, tab } = useApp()
   const confirmed = nextVisit(d.appointments, d)
-  const pending = d.appointments.filter((a) => a.status === 'pending' && atOrAfter(a, d)).sort(byTime)
+  const pending = d.appointments
+    .filter((a) => !a.affected && a.status === 'pending' && atOrAfter(a, d))
+    .sort(byTime)
   const ticket = currentTicket(d.appointments, d)
   const visit = ticket || confirmed || pending[0],
     free = options(d)
@@ -277,6 +280,23 @@ function PatientHome() {
           <Avatar name={d.me.name} size={48} />
         </Hit>
       </View>
+      {d.appointments
+        .filter((a) => a.affected)
+        .map((a) => (
+          <Card key={a.id}>
+            <Menu
+              title={'Chờ xếp lại · MC-' + a.id}
+              sub={'Ca đã đóng · ' + date(a.day) + ' · Xem giờ thay thế'}
+              icon={CalendarCheck2}
+              onPress={() => go('detail', { id: a.id })}
+            />
+          </Card>
+        ))}
+      {d.waiting.some((w) => w.state === 'offered') && (
+        <Card>
+          <ShiftLink />
+        </Card>
+      )}
       {visit && (
         <>
           {ticket ? <QueueTicket compact a={ticket} /> : <Ticket visit={visit} />}
@@ -317,6 +337,7 @@ function PatientHome() {
           onPress={() => go('aftercare')}
         />
       </Card>
+      {!d.waiting.some((w) => w.state === 'offered') && <ShiftLink />}
       {visit && shortcuts}
       {last && (!visit || last.day === d.day) && (
         <Menu
@@ -614,6 +635,7 @@ function DoctorHome() {
         )
       })}
       <View style={rule} />
+      <ShiftLink />
       <Menu title="Lịch làm việc" icon={CalendarCheck2} onPress={() => go('schedule', { id: d.me.id })} />
       <Menu title="Trợ lý AI" icon={Sparkles} onPress={() => go('ai', next ? { id: next.id } : {})} />
     </Page>
@@ -747,6 +769,7 @@ function AdminHome() {
         sub={d.follows.filter((f) => !f.next_id && f.ends >= d.day).length + ' đề xuất còn hạn'}
         onPress={() => go('aftercare')}
       />
+      <ShiftLink />
       <Menu title="Quản lý bác sĩ" icon={Stethoscope} onPress={() => tab('doctors')} />
     </Page>
   )

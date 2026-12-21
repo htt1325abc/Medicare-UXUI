@@ -392,3 +392,72 @@ test('follow-up ownership, one concurrent booking, cancellation, reminder log an
   await call('stopReminder', plan, patient)
   await assert.rejects(call('logReminder', log, patient))
 })
+
+test('weekly shifts, approved leave, protected original, patient-selected alternative and audit trail', async () => {
+  const starts = today(21),
+    ends = today(29)
+  const template = { starts, ends, weekdays: [new Date(starts).getUTCDay()], hours: ['08:00', '09:00'] }
+  assert.equal((await call('weekTemplate', template, doctor)).count, 4)
+  assert.equal((await call('weekTemplate', template, doctor)).count, 0)
+  const id = await confirmed('08:00', 1, 2, starts)
+  const leave = await call('timeOff', { starts, ends: starts, first: '08:00', last: '08:30' }, doctor)
+  const approval = { ...leave, approve: true, preview: id + '-unpaid' }
+  await assert.rejects(call('reviewLeave', approval, doctor))
+  await assert.rejects(call('reviewLeave', { ...approval, preview: '' }, admin))
+  await call('reviewLeave', approval, admin)
+  const snap = await data(patient)
+  const a = snap.appointments.find((a) => a.id === id)
+  assert.ok(a.affected)
+  await assert.rejects(call('slot', { day: starts, id: 2, hour: '08:30' }, doctor))
+  await assert.rejects(step(id, 'checkin', 0, admin), /Ca đã đóng/)
+  const slot = snap.slots.find((s) => s.doctor === 2 && s.day === starts && s.hour === '09:00').id
+  await assert.rejects(call('move', { id, slot }, admin))
+  await call('propose', { id, slots: [slot] }, admin)
+  await call('respondChange', { id, state: 'contact', version: 1 }, patient)
+  await assert.rejects(call('move', { id, slot, version: 1 }, patient))
+  assert.equal((await one('select slot from appointments where id=$1', id)).slot, a.slot)
+  await call('propose', { id, slots: [slot] }, admin)
+  await call('move', { id, slot, version: 3 }, patient)
+  assert.equal((await one('select slot from appointments where id=$1', id)).slot, slot)
+  assert.ok(
+    (
+      await one("select detail from events where appointment=$1 and action='move_history'", id)
+    ).detail.includes('08:00'),
+  )
+})
+
+test('exclusive waitlist, decline, transfer under race and advance on expiry', async () => {
+  for (const n of [31, 32]) {
+    const starts = today(n)
+    const id = await confirmed('18:00', 8, 2, starts)
+    const slot = (await one('select slot from appointments where id=$1', id)).slot
+    const opt = { starts, ends: starts, period: 'evening', doctor: 2 }
+    const first = await call('waitForSlot', opt, patient)
+    const next = await call('waitForSlot', opt, second)
+    await call('cancel', { id, reason: 'bận' }, admin)
+    const offer = (await data(patient)).waiting.find((w) => w.id === first.id)
+    assert.equal(offer.slot, slot)
+    assert.ok(offer.remaining > 290 && offer.remaining <= 300)
+    await assert.rejects(call('takeOffer', { id: offer.offer }, second))
+    await assert.rejects(call('hold', { id: slot, key: 'direct' + n }, second))
+    if (n === 31) await call('leaveWait', { ...first, state: 'offered' }, patient)
+    else await rows("update slot_offers set expires=now()-interval '1 second' where id=$1", offer.offer)
+    await assert.rejects(call('takeOffer', { id: offer.offer }, patient))
+    const secondOffer = (await data(second)).waiting.find((w) => w.id === next.id)
+    assert.equal(secondOffer.slot, slot)
+    if (n === 31) {
+      const race = await Promise.allSettled([
+        call('hold', { id: slot, key: 'directrace' }, patient),
+        call('takeOffer', { id: secondOffer.offer }, second),
+      ])
+      assert.deepEqual(
+        race.map((r) => r.status),
+        ['rejected', 'fulfilled'],
+      )
+      await call('pay', { id: race[1].value.id, method: 'counter' }, second)
+    } else {
+      await call('leaveWait', { ...next, state: 'offered' }, second)
+      await call('hold', { id: slot, key: 'released' }, patient)
+    }
+  }
+})

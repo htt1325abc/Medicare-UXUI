@@ -20,6 +20,7 @@ import { Home, Directory } from '../src/home'
 import { Auth } from '../src/auth'
 import { Visits } from '../src/visits'
 import { Clinic } from '../src/clinic'
+import { Shifts } from '../src/shifts'
 import { Aftercare, ReminderForm } from '../src/aftercare'
 import { Care } from '../src/care'
 import { Office } from '../src/office'
@@ -77,6 +78,7 @@ function Route({ s }: { s: string }) {
     return <Visits />
   if (['patients', 'patient', 'exam', 'drugs', 'consult', 'chat', 'ai', 'video'].includes(s))
     return <Clinic />
+  if (s === 'shifts') return <Shifts />
   if (s === 'aftercare') return <Aftercare />
   if (s === 'reminderForm') return <ReminderForm />
   if (s === 'queue') return <Queue />

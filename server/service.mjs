@@ -1,3 +1,4 @@
+import { closed, offered, shiftData, advanceOffers, ensureFree, shiftAction } from './shifts.mjs'
 import { aftercare, reminders, validateFollow, dateRange } from './aftercare.mjs'
 import { changeQueue, readQueue } from './queue.mjs'
 import { rows, one, digest, verify, today, clock, schedule, ensureRooms } from './db.mjs'
@@ -24,7 +25,7 @@ const notify = (owner, title, body, id = null) =>
   rows('insert into notifications(owner,title,body,appointment) values($1,$2,$3,$4)', owner, title, body, id)
 const event = (id, u, action) =>
   rows('insert into events(appointment,actor,action) values($1,$2,$3)', id, u.id, action)
-const appSQL = `select a.*,s.doctor,s.hour,s.day,s.room_id,q.state as queue_state,q.version as queue_version,coalesce(f.content->>'name',p.name) as patient_name,d.name as doctor_name
+const appSQL = `select a.*,(${closed} and a.status in ('pending','confirmed')) as affected,s.doctor,s.hour,s.day,s.room_id,q.state as queue_state,q.version as queue_version,coalesce(f.content->>'name',p.name) as patient_name,d.name as doctor_name
  from appointments a join slots s on a.slot=s.id join accounts p on p.id=a.patient join accounts d on d.id=s.doctor left join personal f on f.id=a.family_id and f.owner=a.patient left join visit_queue q on q.appointment=a.id`
 const appointment = (id) => one(appSQL + ' where a.id=$1 for update of a', id)
 const allowPatient = async (u, id) =>
@@ -85,10 +86,11 @@ async function snapshot(u) {
         ...args,
       )
   const slots = await rows(
-    `select s.*,exists(select 1 from appointments a where a.slot=s.id and status in ('held','confirmed','pending','completed')) as taken from slots s where day >= $1 ${doctor ? 'and s.doctor=$2' : ''} order by s.day,s.hour`,
+    `select s.*,${closed} as closed,${offered} as offered,${offered} or exists(select 1 from appointments a where a.slot=s.id and status in ('held','confirmed','pending','completed')) as taken from slots s where day >= $1 ${doctor ? 'and s.doctor=$2' : ''} order by s.day,s.hour`,
     today(),
     ...(doctor ? [u.id] : []),
   )
+  for (const s of slots) if (s.closed) s.enabled = false
   const queue = await readQueue(u, appointments)
   const messages = admin
     ? []
@@ -103,6 +105,7 @@ async function snapshot(u) {
       )
     : []
   return {
+    ...(await shiftData(u, appointments)),
     ...(await aftercare(u, appointments)),
     me: u,
     day: today(),
@@ -156,7 +159,7 @@ async function inform(a, title, body) {
     a.id,
   )
 }
-async function available(slot) {
+async function available(slot, offer = 0) {
   const s = await one(
     `select s.*,d.fee from slots s join doctors d on d.id=s.doctor join specialties sp on sp.id=d.specialty join accounts ac on ac.id=d.id
  where s.id=$1 and s.enabled and d.visible and sp.active and ac.active for update of s`,
@@ -167,6 +170,7 @@ async function available(slot) {
     'Giờ khám không còn khả dụng.',
     409,
   )
+  await ensureFree(s, offer)
   return s
 }
 async function validatePatient(p, s, ignore = 0) {
@@ -206,7 +210,7 @@ function extract(text) {
     .join('\n')
 }
 export async function service(op, b = {}, token = '') {
-  await rows("update appointments set status='expired' where status='held' and expires<=now()")
+  await advanceOffers()
   if (op === 'login') {
     const u = await one(
       "select * from accounts where (email=$1 or (phone<>'' and phone=$1)) and active",
@@ -266,6 +270,19 @@ export async function service(op, b = {}, token = '') {
   const id = Number(b.id) || 0
   if (op === 'data') return snapshot(u)
   if (['planReminder', 'stopReminder', 'logReminder'].includes(op)) return reminders(op, b, u)
+  if (
+    [
+      'weekTemplate',
+      'timeOff',
+      'reviewLeave',
+      'propose',
+      'respondChange',
+      'takeOffer',
+      'waitForSlot',
+      'leaveWait',
+    ].includes(op)
+  )
+    return shiftAction(op, u, b, { manager, appointment, available, validatePatient, event, notify })
   if (op === 'sampleVisit') {
     check(isSuper(u) && demo && !process.env.DATABASE_URL)
     const current = clock()
@@ -284,6 +301,7 @@ export async function service(op, b = {}, token = '') {
       today(),
       hour,
     )
+    await ensureFree(slot)
     check(slot.enabled, 'Giờ này đã khóa.', 409)
     const existing = await one(
       "select id,patient,status from appointments where slot=$1 and status in ('pending','confirmed','held','completed')",
@@ -311,6 +329,7 @@ export async function service(op, b = {}, token = '') {
   if (op === 'checkin' || op === 'queueAction') {
     const a = await appointment(id)
     check(a)
+    check(!a.affected, 'Ca đã đóng. Cần xếp lại lịch.', 409)
     return changeQueue(u, a, op === 'checkin' ? { ...b, action: 'checkin' } : b, notify)
   }
   if (op === 'logout') {
@@ -407,6 +426,7 @@ export async function service(op, b = {}, token = '') {
     const conflict = () => check(false, 'Lịch đã thay đổi hoặc hết hạn. Hãy kiểm tra lại.', 409)
     if (['move', 'cancel'].includes(op) && a.queue_state && a.queue_state !== 'withdrawn')
       check(false, 'Lịch đã được tiếp nhận hoặc ghi vắng. Hãy liên hệ quầy.', 409)
+    if (a.affected && ['confirm', 'collect', 'complete'].includes(op)) conflict()
     if (op === 'summary') {
       check(assigned && ['confirmed', 'completed'].includes(a.status))
       const history = await rows(
@@ -452,10 +472,31 @@ export async function service(op, b = {}, token = '') {
     } else if (op === 'move') {
       check(mine || admin)
       if (!['confirmed', 'pending'].includes(a.status)) conflict()
+      if (a.affected) {
+        check(mine, 'Chờ người bệnh chọn giờ mới.', 409)
+        if (b.version != null)
+          check(
+            await one(
+              "select appointment from change_requests where appointment=$1 and version=$2 and state='sent' and $3=any(alternatives) for update",
+              a.id,
+              b.version,
+              b.slot,
+            ),
+            'Đề xuất đã thay đổi.',
+            409,
+          )
+      }
       const s = await available(b.slot)
       check(s.doctor === a.doctor && s.id !== a.slot, 'Chọn giờ khác của cùng bác sĩ.', 400)
       if (a.follow_id) await validateFollow(a.follow_id, a.patient, a.family_id, s)
       await validatePatient(a.patient, s, id)
+      await rows("update change_requests set state='moved',version=version+1 where appointment=$1", a.id)
+      await rows(
+        "insert into events(appointment,actor,action,detail) values($1,$2,'move_history',$3)",
+        a.id,
+        u.id,
+        a.day + ' ' + a.hour + ' → ' + s.day + ' ' + s.hour,
+      )
       await rows("update appointments set slot=$1,status='pending' where id=$2", s.id, id)
     } else if (op === 'collect' || op === 'refund') {
       check(manager)
@@ -539,13 +580,24 @@ export async function service(op, b = {}, token = '') {
         400,
       )
       const times = b.all ? schedule : [need(b.hour)]
-      for (const h of times)
+      for (const h of times) {
+        check(
+          !(await one(
+            "select id from time_off where doctor=$1 and state='approved' and $2 between starts and ends and $3 between first_hour and last_hour",
+            id,
+            b.day,
+            h,
+          )),
+          'Ca đã duyệt nghỉ.',
+          409,
+        )
         await rows(
           'insert into slots(doctor,day,hour) values($1,$2,$3) on conflict(doctor,day,hour) do update set enabled=true',
           id,
           b.day,
           h,
         )
+      }
     } else {
       const s = await one('select * from slots where id=$1 for update', id)
       check(s && (manager || (doctor && s.doctor === u.id)))
@@ -557,6 +609,7 @@ export async function service(op, b = {}, token = '') {
         'Giờ này đã có người đặt.',
         409,
       )
+      await ensureFree(s)
       await rows('update slots set enabled=not enabled where id=$1', id)
     }
     return {}
@@ -792,6 +845,10 @@ export async function service(op, b = {}, token = '') {
       doctors: 'select id,specialty,fee,years,visible from doctors order by id desc',
       specialties: 'select * from specialties order by id desc',
       events: 'select id,appointment,actor,action,created,detail from events order by id desc',
+      time_off: 'select * from time_off order by id desc',
+      shift_templates: 'select * from shift_templates order by id desc',
+      waitlist_entries: 'select * from waitlist_entries order by id desc',
+      slot_offers: 'select * from slot_offers order by id desc',
       follow_ups: 'select * from follow_ups order by origin desc',
       rooms: 'select id,code,name,doctor,active from rooms order by id desc',
       visit_queue:

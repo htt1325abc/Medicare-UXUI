@@ -44,6 +44,10 @@ export type State = {
   rooms: Row[]
   queue: Row[]
   queueStats: Row[]
+  templates: Row[]
+  waiting: Row[]
+  leave: Row[]
+  changes: Row[]
   follows: Row[]
   plans: Row[]
   logs: Row[]
@@ -381,6 +385,7 @@ export function Pill({ children, color = c.teal, bg = '#E1F7F0' }: any) {
   )
 }
 export const status: Record<string, string> = {
+  affected: 'Chờ xếp lại',
   waiting: 'Chờ khám',
   called: 'Đã gọi',
   skipped: 'Tạm bỏ lượt',
@@ -765,7 +770,7 @@ export function Visit({ a, actions = true }: any) {
           <T s={14} w={700} style={flex}>
             {a.hour} · {date(a.day)}
           </T>
-          <Tag value={(a.status === 'confirmed' && a.queue_state) || a.status} />
+          <Tag value={a.affected ? 'affected' : (a.status === 'confirmed' && a.queue_state) || a.status} />
         </View>
         <View style={row}>
           <Avatar photo={patient ? d?.photo : null} name={a.patient_name} size={43} />
@@ -787,7 +792,7 @@ export function Visit({ a, actions = true }: any) {
           <ChevronRight color={c.muted} size={18} />
         </View>
       </Hit>
-      {!patient && a.status === 'pending' && actions && (
+      {!a.affected && !patient && a.status === 'pending' && actions && (
         <View style={row}>
           <Btn kind="danger" small style={flex} onPress={() => go('reject', { id: a.id })}>
             Từ chối

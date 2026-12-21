@@ -1,3 +1,4 @@
+import { advanceOffers } from './shifts.mjs'
 import express from 'express'
 import { createServer } from 'node:http'
 import { WebSocketServer } from 'ws'
@@ -74,6 +75,16 @@ ws.on('connection', (socket) => {
     }
   })
 })
+await transaction(advanceOffers)
+const timer = setInterval(async () => {
+  try {
+    if (await transaction(advanceOffers))
+      for (const c of ws.clients) if (c.user && c.readyState === 1) c.send('refresh')
+  } catch (err) {
+    console.warn('waitlist', err.code)
+  }
+}, 10000)
+timer.unref()
 app.use(express.static(dist))
 app.get('/', (req, res) => res.sendFile(dist + '/index.html'))
 server.listen(Number(process.env.PORT || 4310), process.env.HOST || '127.0.0.1', () =>
@@ -81,6 +92,7 @@ server.listen(Number(process.env.PORT || 4310), process.env.HOST || '127.0.0.1',
 )
 
 async function shutdown() {
+  clearInterval(timer)
   for (const socket of ws.clients) socket.terminate()
   server.close(async () => {
     await transaction(async () => {})

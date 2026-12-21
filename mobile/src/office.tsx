@@ -80,6 +80,10 @@ function TableBrowser() {
           'appointments',
           'visit_queue',
           'follow_ups',
+          'time_off',
+          'shift_templates',
+          'waitlist_entries',
+          'slot_offers',
           'rooms',
           'doctors',
           'specialties',
@@ -216,6 +220,11 @@ export function Office() {
         <T w={700} s={17}>
           BS. {doc?.name || d.me.name}
         </T>
+        {d.me.role === 'doctor' && (
+          <Btn kind="light" onPress={() => go('shifts')}>
+            Mẫu tuần và xin nghỉ
+          </Btn>
+        )}
         <Muted>Chọn ngày và giờ nhận khám. Mỗi lượt kéo dài 30 phút.</Muted>
         <DayStrip days={Array.from({ length: 21 }, (_, i) => later(d.day, i))} day={day} set={D} />
         <Card>
@@ -225,7 +234,11 @@ export function Office() {
               <T w={600} style={flex}>
                 {x.hour}
               </T>
-              {x.taken ? (
+              {x.closed ? (
+                <Pill>Đã duyệt nghỉ</Pill>
+              ) : x.offered ? (
+                <Pill>Giữ cho danh sách chờ</Pill>
+              ) : x.taken ? (
                 <Pill>Đã có lịch</Pill>
               ) : (
                 <>
@@ -360,6 +373,12 @@ export function Office() {
     )
     const total = paid.reduce((sum, x) => sum + x.fee, 0)
     const start = later(d.day, 1 - days)
+    const filledIds = new Set(d.waiting.filter((w) => w.appointment).map((w) => w.appointment))
+    const periodBookings = d.appointments.filter(
+      (a) => a.day >= start && a.day <= d.day && ['confirmed', 'completed', 'pending'].includes(a.status),
+    )
+    const filled = periodBookings.filter((a) => filledIds.has(a.id)).length
+    const follow = d.follows.filter((f) => f.ends >= start && f.ends <= d.day)
     const summary = (d.queueStats || []).filter((x) => x.visit_day >= start)
     const count = summary.reduce((n, x) => n + x.started, 0)
     const absent = summary.reduce((n, x) => n + x.absent, 0)
@@ -439,6 +458,27 @@ export function Office() {
             Thời gian chờ tính từ khi đến quầy tới lúc bắt đầu khám. Tỷ lệ vắng tính trên lịch đã xác nhận đến
             hạn hoặc đã khám.
           </Muted>
+        </Card>
+        <Section>Hiệu quả đặt lịch</Section>
+        <Card>
+          <Muted>
+            {date(start)} – {date(d.day)} · Theo ngày khám
+          </Muted>
+          <KV k="Lấp từ danh sách chờ" v={String(filled)} />
+          <KV k="Lịch thông thường" v={String(periodBookings.length - filled)} />
+          <KV
+            k="Tái khám đã đặt"
+            v={
+              follow.length
+                ? follow.filter((f) =>
+                    ['pending', 'confirmed', 'completed'].includes(byId(d.appointments, f.next_id)?.status),
+                  ).length +
+                  ' / ' +
+                  follow.length
+                : 'Chưa có đề xuất đến hạn'
+            }
+          />
+          <Muted>Tái khám tính theo hạn cuối của đề xuất trong kỳ.</Muted>
         </Card>
         <Section>Doanh thu theo chuyên khoa</Section>
         <Card>

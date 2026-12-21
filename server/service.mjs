@@ -1,274 +1,673 @@
-import {rows,one,digest,verify,today,clock,schedule} from './db.mjs'
-import {randomBytes,randomInt,createHash} from 'node:crypto'
-export const check=(ok,message='Bạn không có quyền thực hiện thao tác này.',code=403)=>{if(!ok)throw Object.assign(new Error(message),{status:code})}
-const str=(s,n=240)=>String(s??'').trim().slice(0,n)
-const need=(s,n)=>{const v=str(s,n);check(v,'Vui lòng nhập đủ thông tin.',400);return v}
-const email=s=>need(s).toLowerCase()
-const hash=s=>createHash('sha256').update(s).digest('hex')
-const demo= !process.env.DATABASE_URL || process.env.SEED_DEMO==='1'
-const resets=new Map()
-const level=u=>u.info.level
-const isSuper=u=>u.role==='admin'&&level(u)==='Super admin'
-const notify=(owner,title,body,id=null)=>rows('insert into notifications(owner,title,body,appointment) values($1,$2,$3,$4)',owner,title,body,id)
-const event=(id,u,action)=>rows('insert into events(appointment,actor,action) values($1,$2,$3)',id,u.id,action)
-const appSQL=`select a.*,s.doctor,s.hour,s.day,p.name as patient_name,d.name as doctor_name
+import { rows, one, digest, verify, today, clock, schedule } from './db.mjs'
+import { randomBytes, randomInt, createHash } from 'node:crypto'
+export const check = (ok, message = 'Bạn không có quyền thực hiện thao tác này.', code = 403) => {
+  if (!ok) throw Object.assign(new Error(message), { status: code })
+}
+const str = (s, n = 240) =>
+  String(s ?? '')
+    .trim()
+    .slice(0, n)
+const need = (s, n) => {
+  const v = str(s, n)
+  check(v, 'Vui lòng nhập đủ thông tin.', 400)
+  return v
+}
+const email = (s) => need(s).toLowerCase()
+const hash = (s) => createHash('sha256').update(s).digest('hex')
+const demo = !process.env.DATABASE_URL || process.env.SEED_DEMO === '1'
+const resets = new Map()
+const level = (u) => u.info.level
+const isSuper = (u) => u.role === 'admin' && level(u) === 'Super admin'
+const notify = (owner, title, body, id = null) =>
+  rows('insert into notifications(owner,title,body,appointment) values($1,$2,$3,$4)', owner, title, body, id)
+const event = (id, u, action) =>
+  rows('insert into events(appointment,actor,action) values($1,$2,$3)', id, u.id, action)
+const appSQL = `select a.*,s.doctor,s.hour,s.day,p.name as patient_name,d.name as doctor_name
  from appointments a join slots s on a.slot=s.id join accounts p on p.id=a.patient join accounts d on d.id=s.doctor`
-const appointment=id=>one(appSQL+' where a.id=$1 for update of a',id)
-const allowPatient=async(u,id)=>u.role==='doctor'&&await one("select a.id from appointments a join slots s on s.id=a.slot where a.patient=$1 and s.doctor=$2 and status in ('confirmed','completed')",id,u.id)
-async function issue(u){
- const token=randomBytes(32).toString('hex')
- await rows("insert into sessions(token,owner) values($1,$2)",hash(token),u.id)
- return {token,role:u.role}
+const appointment = (id) => one(appSQL + ' where a.id=$1 for update of a', id)
+const allowPatient = async (u, id) =>
+  u.role === 'doctor' &&
+  (await one(
+    "select a.id from appointments a join slots s on s.id=a.slot where a.patient=$1 and s.doctor=$2 and status in ('confirmed','completed')",
+    id,
+    u.id,
+  ))
+async function issue(u) {
+  const token = randomBytes(32).toString('hex')
+  await rows('insert into sessions(token,owner) values($1,$2)', hash(token), u.id)
+  return { token, role: u.role }
 }
-const userFields='id,role,name,email,phone,info,active'
-export async function identify(token){
- const u=await one('select '+userFields+' from accounts where active and id=(select owner from sessions where token=$1 and expires>now())',hash(token))
- check(u,'Phiên đăng nhập đã hết. Hãy đăng nhập lại.',401);return u
+const userFields = 'id,role,name,email,phone,info,active'
+export async function identify(token) {
+  const u = await one(
+    'select ' +
+      userFields +
+      ' from accounts where active and id=(select owner from sessions where token=$1 and expires>now())',
+    hash(token),
+  )
+  check(u, 'Phiên đăng nhập đã hết. Hãy đăng nhập lại.', 401)
+  return u
 }
-const price=u=>u.role!=='admin'||level(u)!=='Lễ tân'
-async function snapshot(u){
- const patient=u.role==='patient',doctor=u.role==='doctor',admin=u.role==='admin'
- const visible=admin?'true':doctor?'s.doctor=$1':'a.patient=$1'
- const args=admin?[]:[u.id]
- const appointments=await rows(appSQL+" where "+visible+" and (a.status<>'held' or a.booked_by="+Number(u.id)+") order by a.id desc",...args)
- if(admin)for(const a of appointments){delete a.symptoms;if(!price(u)){delete a.payment;delete a.fee;delete a.method}}
- const doctors=await rows(`select d.*,a.name,sp.name as specialty_name from doctors d join accounts a on a.id=d.id join specialties sp on sp.id=d.specialty where a.active ${admin?'':doctor?'and (d.visible and sp.active or d.id='+u.id+')':'and d.visible and sp.active'} order by d.id`)
- const patients=patient?[]:await rows(`select id,name,active,phone${doctor?",info":""} from accounts where role='patient' ${doctor?"and id in (select patient from appointments a join slots s on a.slot=s.id where s.doctor=$1 and a.status in ('confirmed','completed'))":""} order by id`,...args)
- const slots=await rows(`select s.*,exists(select 1 from appointments a where a.slot=s.id and status in ('held','confirmed','pending','completed')) as taken from slots s where day >= $1 ${doctor?'and s.doctor=$2':''} order by s.day,s.hour`,today(),...(doctor?[u.id]:[]))
- const messages=admin?[]:await rows('select id,sender,recipient,content,attachment->>\'name\' as filename,created from messages where sender=$1 or recipient=$1 order by id',u.id)
- const contacts=doctor?await rows("select id,name from accounts where id in (select sender from messages where recipient=$1) and role='patient'",u.id):[]
- return {me:u,day:today(),clock:clock(),demo,doctors,slots,appointments,patients,contacts,messages,
- specialties:await rows('select * from specialties '+(admin?'':'where active')+' order by id'),
- results:admin?[]:await rows('select * from encounters where appointment=any($1::int[]) order by id desc',appointments.map(a=>a.id)),
- notices:await rows('select * from notifications where owner=$1 order by id desc limit 100',u.id),
- personal:await rows('select * from personal where owner=$1 order by id desc',u.id),
- reviews:admin?await rows('select r.*,name from reviews r join accounts a on r.owner=a.id order by r.id desc'):await rows('select * from reviews where owner=$1',u.id),
- promos:admin?await rows('select * from promos order by id desc'):[],
- reports:admin?await rows('select * from reports order by id desc'):[],
- staff:isSuper(u)?await rows("select "+userFields+" from accounts where role='admin' order by id"):[]}
+const price = (u) => u.role !== 'admin' || level(u) !== 'Lễ tân'
+async function snapshot(u) {
+  const patient = u.role === 'patient',
+    doctor = u.role === 'doctor',
+    admin = u.role === 'admin'
+  const visible = admin ? 'true' : doctor ? 's.doctor=$1' : 'a.patient=$1'
+  const args = admin ? [] : [u.id]
+  const appointments = await rows(
+    appSQL +
+      ' where ' +
+      visible +
+      " and (a.status<>'held' or a.booked_by=" +
+      Number(u.id) +
+      ') order by a.id desc',
+    ...args,
+  )
+  if (admin)
+    for (const a of appointments) {
+      delete a.symptoms
+      if (!price(u)) {
+        delete a.payment
+        delete a.fee
+        delete a.method
+      }
+    }
+  const doctors = await rows(
+    `select d.*,a.name,sp.name as specialty_name from doctors d join accounts a on a.id=d.id join specialties sp on sp.id=d.specialty where a.active ${admin ? '' : doctor ? 'and (d.visible and sp.active or d.id=' + u.id + ')' : 'and d.visible and sp.active'} order by d.id`,
+  )
+  const patients = patient
+    ? []
+    : await rows(
+        `select id,name,active,phone${doctor ? ',info' : ''} from accounts where role='patient' ${doctor ? "and id in (select patient from appointments a join slots s on a.slot=s.id where s.doctor=$1 and a.status in ('confirmed','completed'))" : ''} order by id`,
+        ...args,
+      )
+  const slots = await rows(
+    `select s.*,exists(select 1 from appointments a where a.slot=s.id and status in ('held','confirmed','pending','completed')) as taken from slots s where day >= $1 ${doctor ? 'and s.doctor=$2' : ''} order by s.day,s.hour`,
+    today(),
+    ...(doctor ? [u.id] : []),
+  )
+  const messages = admin
+    ? []
+    : await rows(
+        "select id,sender,recipient,content,attachment->>'name' as filename,created from messages where sender=$1 or recipient=$1 order by id",
+        u.id,
+      )
+  const contacts = doctor
+    ? await rows(
+        "select id,name from accounts where id in (select sender from messages where recipient=$1) and role='patient'",
+        u.id,
+      )
+    : []
+  return {
+    me: u,
+    day: today(),
+    clock: clock(),
+    demo,
+    doctors,
+    slots,
+    appointments,
+    patients,
+    contacts,
+    messages,
+    specialties: await rows('select * from specialties ' + (admin ? '' : 'where active') + ' order by id'),
+    results: admin
+      ? []
+      : await rows(
+          'select * from encounters where appointment=any($1::int[]) order by id desc',
+          appointments.map((a) => a.id),
+        ),
+    notices: await rows('select * from notifications where owner=$1 order by id desc limit 100', u.id),
+    personal: await rows('select * from personal where owner=$1 order by id desc', u.id),
+    reviews: admin
+      ? await rows('select r.*,name from reviews r join accounts a on r.owner=a.id order by r.id desc')
+      : await rows('select * from reviews where owner=$1', u.id),
+    promos: admin ? await rows('select * from promos order by id desc') : [],
+    reports: admin ? await rows('select * from reports order by id desc') : [],
+    staff: isSuper(u)
+      ? await rows('select ' + userFields + " from accounts where role='admin' order by id")
+      : [],
+  }
 }
-async function inform(a,title,body){
- await notify(a.patient,title,body,a.id)
- await notify(a.doctor,title,body,a.id)
- await rows("insert into notifications(owner,title,body,appointment) select id,$1,$2,$3 from accounts where role='admin' and active",title,body,a.id)
+async function inform(a, title, body) {
+  await notify(a.patient, title, body, a.id)
+  await notify(a.doctor, title, body, a.id)
+  await rows(
+    "insert into notifications(owner,title,body,appointment) select id,$1,$2,$3 from accounts where role='admin' and active",
+    title,
+    body,
+    a.id,
+  )
 }
-async function available(slot){
- const s=await one(`select s.*,d.fee from slots s join doctors d on d.id=s.doctor join specialties sp on sp.id=d.specialty join accounts ac on ac.id=d.id
- where s.id=$1 and s.enabled and d.visible and sp.active and ac.active for update of s`,slot)
- check(s&&(s.day>today()||s.day===today()&&s.hour>clock()),'Giờ khám không còn khả dụng.',409)
- return s
+async function available(slot) {
+  const s = await one(
+    `select s.*,d.fee from slots s join doctors d on d.id=s.doctor join specialties sp on sp.id=d.specialty join accounts ac on ac.id=d.id
+ where s.id=$1 and s.enabled and d.visible and sp.active and ac.active for update of s`,
+    slot,
+  )
+  check(
+    s && (s.day > today() || (s.day === today() && s.hour > clock())),
+    'Giờ khám không còn khả dụng.',
+    409,
+  )
+  return s
 }
-async function validatePatient(p,s,ignore=0){
- check(await one("select id from accounts where active and id=$1 and role='patient' for update",p))
- check(!await one("select a.id from appointments a join slots s on a.slot=s.id where a.patient=$1 and s.day=$2 and s.hour=$3 and a.status in ('held','confirmed','pending') and a.id<>$4",p,s.day,s.hour,ignore),'Bạn đã có lịch vào giờ này.',409)
+async function validatePatient(p, s, ignore = 0) {
+  check(await one("select id from accounts where active and id=$1 and role='patient' for update", p))
+  check(
+    !(await one(
+      "select a.id from appointments a join slots s on a.slot=s.id where a.patient=$1 and s.day=$2 and s.hour=$3 and a.status in ('held','confirmed','pending') and a.id<>$4",
+      p,
+      s.day,
+      s.hour,
+      ignore,
+    )),
+    'Bạn đã có lịch vào giờ này.',
+    409,
+  )
 }
-function extract(text){
- const lines=text.split(/(?<=[.!?])\s+|\n/).filter(Boolean)
- const words=lines.map(l=>new Set(l.toLocaleLowerCase('vi').match(/[\p{L}\d]+/gu)))
- const weights=words.map((w,i)=>words.map((v,j)=>i===j?0:[...w].filter(x=>v.has(x)).length/Math.sqrt(w.size*v.size||1)))
- const sums=weights.map(row=>row.reduce((s,n)=>s+n,0))
- let scores=words.map(()=>1)
- for(let k=0;k<12;k++) scores=words.map((_,i)=>0.15+0.85*weights.reduce((n,row,j)=>n+scores[j]*row[i]/(sums[j]||1),0))
- return scores.map((score,i)=>({score,i})).sort((a,b)=>b.score-a.score).slice(0,3).sort((a,b)=>a.i-b.i).map(({i})=>lines[i]).join('\n')
+function extract(text) {
+  const lines = text.split(/(?<=[.!?])\s+|\n/).filter(Boolean)
+  const words = lines.map((l) => new Set(l.toLocaleLowerCase('vi').match(/[\p{L}\d]+/gu)))
+  const weights = words.map((w, i) =>
+    words.map((v, j) =>
+      i === j ? 0 : [...w].filter((x) => v.has(x)).length / Math.sqrt(w.size * v.size || 1),
+    ),
+  )
+  const sums = weights.map((row) => row.reduce((s, n) => s + n, 0))
+  let scores = words.map(() => 1)
+  for (let k = 0; k < 12; k++)
+    scores = words.map(
+      (_, i) => 0.15 + 0.85 * weights.reduce((n, row, j) => n + (scores[j] * row[i]) / (sums[j] || 1), 0),
+    )
+  return scores
+    .map((score, i) => ({ score, i }))
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 3)
+    .sort((a, b) => a.i - b.i)
+    .map(({ i }) => lines[i])
+    .join('\n')
 }
-export async function service(op,b={},token=''){
- await rows("update appointments set status='expired' where status='held' and expires<=now()")
- if(op==='login'){
- const u=await one("select * from accounts where (email=$1 or (phone<>'' and phone=$1)) and active",email(b.email))
- check(u&&verify(str(b.password),u.password),'Thông tin đăng nhập không đúng hoặc tài khoản bị khóa.',400)
- return issue(u)
- }
- if(op==='register'){
- check(/^.+@.+\..+$/.test(email(b.email))&&str(b.password).length>=8,'Kiểm tra email và mật khẩu từ 8 ký tự.',400)
- const u=await one("insert into accounts(name,email,phone,role,password) values($1,$2,$3,'patient',$4) returning id,role",need(b.name,80),email(b.email),str(b.phone,16),digest(str(b.password)))
- return issue(u)
- }
- if(op==='otp'){
- check(demo,'Máy chủ chưa cấu hình dịch vụ gửi mã.',503)
- const u=await one("select id from accounts where (email=$1 or (phone<>'' and phone=$1)) and role='patient' and active",email(b.email))
- check(u,'Chỉ hỗ trợ khôi phục tài khoản bệnh nhân thử nghiệm.',400)
- const code=String(randomInt(100000,1000000))
- resets.set(email(b.email),{id:u.id,code,end:Date.now()+300000})
- return {code}
- }
- if(op==='reset'){
- const v=resets.get(email(b.email));resets.delete(email(b.email))
- check(v&&v.end>Date.now()&&v.code===b.code&&str(b.password).length>=8,'Mã không hợp lệ. Hãy yêu cầu mã mới.',400)
- await rows('update accounts set password=$1 where id=$2',digest(str(b.password)),v.id)
- await rows('delete from sessions where owner=$1',v.id);return {}
- }
- const u=await identify(token)
- const admin=u.role==='admin',doctor=u.role==='doctor',patient=u.role==='patient',manager=admin&&price(u)
- const id=Number(b.id)||0
- if(op==='data')return snapshot(u)
- if(op==='logout'){await rows('delete from sessions where token=$1',hash(token));return {}}
- if(op==='password'){
- const old=await one('select password from accounts where id=$1',u.id)
- check(verify(str(b.old),old.password)&&str(b.password).length>=8,'Sai mật khẩu cũ hoặc mật khẩu mới quá ngắn.',400)
- await rows('update accounts set password=$1 where id=$2',digest(str(b.password)),u.id)
- await rows('delete from sessions where owner=$1 and token<>$2',u.id,hash(token));return {}
- }
- if(op==='profile'){
- await rows("update accounts set name=$1,phone=$2,info=info||$3::jsonb where id=$4",need(b.name,80),str(b.phone,16),JSON.stringify({dob:str(b.dob),gender:str(b.gender),history:str(b.history),allergy:str(b.allergy)}),u.id);return {}
- }
- if(op==='hold'){
- check(patient||admin)
- const request=u.id+'-'+need(b.key,60)
- const prev=await one("select id,status from appointments where request_id=$1",request)
- if(prev)return prev
- const p=patient?u.id:Number(b.patient)
- const s=await available(id)
- await validatePatient(p,s)
- const a=await one("insert into appointments(slot,patient,booked_by,status,symptoms,fee,expires,request_id) values($1,$2,$3,'held',$4,$5,now()+interval '5 minutes',$6) returning id,status",id,p,u.id,str(b.symptoms,800),s.fee,request)
- await event(a.id,u,'held');return a
- }
- if(['pay','release','move','confirm','reject','cancel','complete','collect','refund','summary'].includes(op)){
- const a=await appointment(id)
- check(a)
- const mine=patient&&a.patient===u.id,assigned=doctor&&a.doctor===u.id
- const conflict=()=>check(false,'Lịch đã thay đổi hoặc hết hạn. Hãy kiểm tra lại.',409)
- if(op==='summary'){
- check(assigned&&['confirmed','completed'].includes(a.status))
- const history=await rows("select a.id,e.notes,e.diagnosis from encounters e join appointments a on e.appointment=a.id join slots s on s.id=a.slot where a.patient=$1 and s.doctor=$2 order by a.id desc limit 3",a.patient,u.id)
- const input=b.mode==='draft'?need(b.notes,2000):[a.symptoms,...history.map(r=>r.diagnosis+'. '+r.notes)].join('\n')
- return {summary:extract(input)||'Chưa có thông tin để tóm tắt.',sources:b.mode==='draft'?[]:history.map(r=>r.id)}
- }
- if(op==='release'||op==='pay'){
- check(a.booked_by===u.id)
- if(op==='pay'&&['confirmed','pending'].includes(a.status))return {id}
- if(a.status!=='held'||new Date(a.expires)<=new Date()) conflict()
- if(op==='release'){await rows("update appointments set status='expired' where id=$1",id);await event(id,u,'released');return {}}
- await available(a.slot)
- check(['counter','momo','bank','card'].includes(b.method)&&(b.method==='counter'||demo),'Cổng thanh toán chưa được cấu hình.',400)
- const promo=b.code&&await one("select * from promos where code=$1 and active",str(b.code).toUpperCase())
- check(!b.code||promo,'Mã khuyến mãi không hợp lệ.',400)
- await rows("update appointments set status='pending',fee=$1,method=$2,payment=$3 where id=$4",Math.round(a.fee*(100-(promo?.percent||0))/100),b.method,b.method==='counter'?'unpaid':'paid',id)
- }else if(op==='move'){
- check(mine||admin)
- if(!['confirmed','pending'].includes(a.status))conflict()
- const s=await available(b.slot)
- check(s.doctor===a.doctor&&s.id!==a.slot,'Chọn giờ khác của cùng bác sĩ.',400)
- await validatePatient(a.patient,s,id)
- await rows("update appointments set slot=$1,status='pending' where id=$2",s.id,id)
- }else if(op==='collect'||op==='refund'){
- check(manager)
- if(op==='collect'?(a.payment!=='unpaid'||!['confirmed','completed'].includes(a.status)):a.payment!=='refund_pending')conflict()
- await rows('update appointments set payment=$1 where id=$2',op==='collect'?'paid':'refunded',id)
- }else if(op==='complete'){
- check(assigned)
- if(a.status!=='confirmed')conflict()
- await rows('insert into encounters(appointment,diagnosis,notes,drugs,follow_up) values($1,$2,$3,$4,$5)',id,need(b.diagnosis),need(b.notes,2000),JSON.stringify((b.drugs||[]).slice(0,30).map(d=>({name:need(d.name),dose:need(d.dose)}))),str(b.follow))
- await rows("update appointments set status='completed' where id=$1",id)
- }else{
- check(assigned||admin||mine&&op==='cancel')
- if(op==='cancel'?!['confirmed','pending'].includes(a.status):a.status!=='pending')conflict()
- const next={confirm:'confirmed',reject:'rejected',cancel:'cancelled'}[op]
- await rows("update appointments set status=$1,reason=$2,payment=case when $1<>'confirmed' and payment='paid' then 'refund_pending' else payment end where id=$3",next,op==='confirm'?'':need(b.reason),id)
- }
- await event(id,u,op)
- const after=await appointment(id)
- await inform(after,({pay:'Yêu cầu đặt lịch',move:'Đã đổi giờ khám',collect:'Đã thu phí',refund:'Đã hoàn tiền',confirm:'Lịch đã xác nhận',cancel:'Đã hủy lịch',reject:'Lịch bị từ chối',complete:'Đã hoàn tất khám'})[op],after.hour+' · '+after.day+' · MC-'+id)
- return {id}
- }
- if(op==='slot'||op==='toggleSlot'){
- if(op==='slot'){
- check(manager||doctor&&id===u.id)
- check(b.day>=today()&&b.day<=today(90)&&!isNaN(Date.parse(b.day)),'Chọn ngày hợp lệ trong 90 ngày tới.',400)
- const times=b.all?schedule:[need(b.hour)]
- for(const h of times)await rows("insert into slots(doctor,day,hour) values($1,$2,$3) on conflict(doctor,day,hour) do update set enabled=true",id,b.day,h)
- }else{
- const s=await one("select * from slots where id=$1 for update",id)
- check(s&&(manager||doctor&&s.doctor===u.id))
- check(!await one("select id from appointments where slot=$1 and status in ('held','pending','confirmed','completed')",id),'Giờ này đã có người đặt.',409)
- await rows("update slots set enabled=not enabled where id=$1",id)
- }
- return {}
- }
- if(op==='doctor'){
- check(manager)
- const fee=Number(b.fee),years=Number(b.years)
- check(Number.isInteger(fee)&&fee>=0&&Number.isInteger(years)&&years>=0,'Kiểm tra phí và số năm kinh nghiệm.',400)
- if(id){
- await rows("update accounts set name=$1 where id=$2 and role='doctor'",need(b.name),id)
- await rows("update doctors set specialty=$1,fee=$2,years=$3,bio=$4,visible=$5 where id=$6",b.specialty,fee,years,str(b.bio),!!b.visible,id)
- return {id}
- }
- check(str(b.password).length>=8,'Mật khẩu cần ít nhất 8 ký tự.',400)
- const a=await one("insert into accounts(role,email,phone,name,password) values('doctor',$1,$2,$3,$4) returning id",email(b.email),str(b.phone),need(b.name),digest(str(b.password)))
- await rows("insert into doctors(id,specialty,fee,years,bio,visible) values($1,$2,$3,$4,$5,$6)",a.id,b.specialty,fee,years,str(b.bio),!!b.visible)
- return a
- }
- if(op==='specialty'){
- check(manager)
- if(id)await rows("update specialties set active=not active where id=$1",id)
- else await rows("insert into specialties(name) values($1)",need(b.name))
- return {}
- }
- if(op==='staff'){
- check(isSuper(u)&&['Quản lý','Lễ tân'].includes(b.level)&&u.id!==id)
- const info=JSON.stringify({level:b.level})
- if(id)await rows("update accounts set info=$1 where id=$2 and role='admin' and info->>'level'<>'Super admin'",info,id)
- else{
- check(str(b.password).length>=8,'Mật khẩu cần ít nhất 8 ký tự.',400)
- await rows("insert into accounts(name,email,password,role,info) values($1,$2,$3,'admin',$4)",need(b.name),email(b.email),digest(str(b.password)),info)
- }
- return {}
- }
- if(op==='lock'){
- check(manager&&id!==u.id)
- const a=await one('select * from accounts where id=$1',id)
- check(a&&(a.role==='patient'||isSuper(u)&&a.info.level!=='Super admin'))
- await rows("update accounts set active=not active where id=$1",id)
- await rows("delete from sessions where owner=$1",id);return {}
- }
- if(op==='personal'){
- if(id)await rows("delete from personal where id=$1 and owner=$2",id,u.id)
- else{
- check(['metric','family','reminder','preferences'].includes(b.kind)&&JSON.stringify(b.content).length<2500)
- await rows("insert into personal(owner,kind,content) values($1,$2,$3)",u.id,b.kind,JSON.stringify(b.content))
- }
- return {}
- }
- if(op==='seen'){await rows("update notifications set seen=true where owner=$1 and ($2=0 or id=$2)",u.id,id);return {}}
- if(op==='broadcast'){
- check(manager&&['doctor','patient','all'].includes(b.role))
- await rows("insert into notifications(owner,title,body) select id,$1,$2 from accounts where active and role<>'admin' and ($3='all' or role=$3)",need(b.title),need(b.body,800),b.role);return {}
- }
- if(op==='review'){
- check(patient&&Number(b.score)>0&&Number(b.score)<=5)
- await rows('insert into reviews(owner,score,content) values($1,$2,$3)',u.id,b.score,str(b.content,800));return {}
- }
- if(op==='reply'){
- check(manager)
- const r=await one("update reviews set reply=$1 where id=$2 returning owner",need(b.reply),id)
- await notify(r.owner,'Phản hồi đánh giá',str(b.reply));return {}
- }
- if(op==='feedback'){
- await rows('insert into reports(owner,title,content) values($1,$2,$3)',u.id,'Hỗ trợ',need(b.content,800));return {}
- }
- if(op==='promo'){
- check(manager)
- if(id)await rows("update promos set active=not active where id=$1",id)
- else await rows('insert into promos(code,percent) values($1,$2)',need(b.code,32).toUpperCase(),Number(b.percent))
- return {}
- }
- if(op==='message'){
- const other=await one("select role from accounts where active and id=$1",id)
- check(patient&&other?.role==='doctor'||doctor&&other?.role==='patient'&&(await allowPatient(u,id)||await one("select id from messages where sender=$1 and recipient=$2",id,u.id)))
- const file=b.file
- if(file)check(file.data?.length<2900000&&typeof file.data==='string'&&/^[a-zA-Z0-9+/=]+$/.test(file.data)&&typeof file.name==='string'&&/\.(pdf|jpe?g|png)$/i.test(file.name),'Chỉ nhận PDF, JPG, PNG dưới 2 MB.',400)
- await rows('insert into messages(sender,recipient,content,attachment) values($1,$2,$3,$4)',u.id,id,file?str(b.content):need(b.content,1500),file?JSON.stringify({name:str(file.name,120),data:file.data}):null)
- await notify(id,'Tin nhắn mới',u.name+' vừa gửi tin nhắn.');return {}
- }
- if(op==='file'){
- const f=await one("select attachment from messages where id=$1 and (sender=$2 or recipient=$2)",id,u.id)
- check(f?.attachment);return f.attachment
- }
- if(op==='tables'){
- check(isSuper(u))
- const queries={appointments:'select id,slot,patient,status,fee,payment,method from appointments order by id desc',slots:'select id,doctor,day,hour,enabled from slots order by id desc',doctors:'select id,specialty,fee,years,visible from doctors order by id desc',specialties:'select * from specialties order by id desc',events:'select * from events order by id desc'}
- check(Object.hasOwn(queries,b.table))
- return {rows:await rows(queries[b.table]+' limit 100')}
- }
- check(false,'Thao tác chưa hỗ trợ.',404)
+export async function service(op, b = {}, token = '') {
+  await rows("update appointments set status='expired' where status='held' and expires<=now()")
+  if (op === 'login') {
+    const u = await one(
+      "select * from accounts where (email=$1 or (phone<>'' and phone=$1)) and active",
+      email(b.email),
+    )
+    check(
+      u && verify(str(b.password), u.password),
+      'Thông tin đăng nhập không đúng hoặc tài khoản bị khóa.',
+      400,
+    )
+    return issue(u)
+  }
+  if (op === 'register') {
+    check(demo, 'Chỉ cho phép đăng ký trên máy chủ thử nghiệm.', 403)
+    check(
+      /^.+@.+\..+$/.test(email(b.email)) && str(b.password).length >= 8,
+      'Kiểm tra email và mật khẩu từ 8 ký tự.',
+      400,
+    )
+    const u = await one(
+      "insert into accounts(name,email,phone,role,password) values($1,$2,$3,'patient',$4) returning id,role",
+      need(b.name, 80),
+      email(b.email),
+      str(b.phone, 16),
+      digest(str(b.password)),
+    )
+    return issue(u)
+  }
+  if (op === 'otp') {
+    check(demo, 'Máy chủ chưa cấu hình dịch vụ gửi mã.', 503)
+    const u = await one(
+      "select id from accounts where (email=$1 or (phone<>'' and phone=$1)) and role='patient' and active",
+      email(b.email),
+    )
+    check(u, 'Chỉ hỗ trợ khôi phục tài khoản bệnh nhân thử nghiệm.', 400)
+    const code = String(randomInt(100000, 1000000))
+    resets.set(email(b.email), { id: u.id, code, end: Date.now() + 300000 })
+    return { code }
+  }
+  if (op === 'reset') {
+    const v = resets.get(email(b.email))
+    resets.delete(email(b.email))
+    check(
+      v && v.end > Date.now() && v.code === b.code && str(b.password).length >= 8,
+      'Mã không hợp lệ. Hãy yêu cầu mã mới.',
+      400,
+    )
+    await rows('update accounts set password=$1 where id=$2', digest(str(b.password)), v.id)
+    await rows('delete from sessions where owner=$1', v.id)
+    return {}
+  }
+  const u = await identify(token)
+  const admin = u.role === 'admin',
+    doctor = u.role === 'doctor',
+    patient = u.role === 'patient',
+    manager = admin && price(u)
+  const id = Number(b.id) || 0
+  if (op === 'data') return snapshot(u)
+  if (op === 'logout') {
+    await rows('delete from sessions where token=$1', hash(token))
+    return {}
+  }
+  if (op === 'password') {
+    const old = await one('select password from accounts where id=$1', u.id)
+    check(
+      verify(str(b.old), old.password) && str(b.password).length >= 8,
+      'Sai mật khẩu cũ hoặc mật khẩu mới quá ngắn.',
+      400,
+    )
+    await rows('update accounts set password=$1 where id=$2', digest(str(b.password)), u.id)
+    await rows('delete from sessions where owner=$1 and token<>$2', u.id, hash(token))
+    return {}
+  }
+  if (op === 'profile') {
+    await rows(
+      'update accounts set name=$1,phone=$2,info=info||$3::jsonb where id=$4',
+      need(b.name, 80),
+      str(b.phone, 16),
+      JSON.stringify({
+        dob: str(b.dob),
+        gender: str(b.gender),
+        history: str(b.history),
+        allergy: str(b.allergy),
+      }),
+      u.id,
+    )
+    return {}
+  }
+  if (op === 'quote') {
+    const a = await appointment(id)
+    check(a && a.booked_by === u.id && a.status === 'held')
+    const promo = await one('select percent from promos where active and code=$1', need(b.code).toUpperCase())
+    check(promo, 'Mã không hợp lệ.', 400)
+    return { fee: Math.round((a.fee * (100 - promo.percent)) / 100), code: str(b.code).toUpperCase() }
+  }
+  if (op === 'hold') {
+    check(patient || admin)
+    const request = u.id + '-' + need(b.key, 60)
+    const prev = await one('select id,status from appointments where request_id=$1', request)
+    if (prev) return prev
+    const p = patient ? u.id : Number(b.patient)
+    const s = await available(id)
+    await validatePatient(p, s)
+    const a = await one(
+      "insert into appointments(slot,patient,booked_by,status,symptoms,fee,expires,request_id) values($1,$2,$3,'held',$4,$5,now()+interval '5 minutes',$6) returning id,status",
+      id,
+      p,
+      u.id,
+      str(b.symptoms, 800),
+      s.fee,
+      request,
+    )
+    await event(a.id, u, 'held')
+    return a
+  }
+  if (
+    [
+      'pay',
+      'release',
+      'move',
+      'confirm',
+      'reject',
+      'cancel',
+      'complete',
+      'collect',
+      'refund',
+      'summary',
+    ].includes(op)
+  ) {
+    const a = await appointment(id)
+    check(a)
+    const mine = patient && a.patient === u.id,
+      assigned = doctor && a.doctor === u.id
+    const conflict = () => check(false, 'Lịch đã thay đổi hoặc hết hạn. Hãy kiểm tra lại.', 409)
+    if (op === 'summary') {
+      check(assigned && ['confirmed', 'completed'].includes(a.status))
+      const history = await rows(
+        'select a.id,e.notes,e.diagnosis from encounters e join appointments a on e.appointment=a.id join slots s on s.id=a.slot where a.patient=$1 and s.doctor=$2 order by a.id desc limit 3',
+        a.patient,
+        u.id,
+      )
+      const input =
+        b.mode === 'draft'
+          ? need(b.notes, 2000)
+          : [a.symptoms, ...history.map((r) => r.diagnosis + '. ' + r.notes)].join('\n')
+      return {
+        summary: extract(input) || 'Chưa có thông tin để tóm tắt.',
+        sources: b.mode === 'draft' ? [] : history.map((r) => r.id),
+      }
+    }
+    if (op === 'release' || op === 'pay') {
+      check(a.booked_by === u.id)
+      if (op === 'pay' && ['confirmed', 'pending'].includes(a.status)) return { id }
+      if (a.status !== 'held' || new Date(a.expires) <= new Date()) conflict()
+      if (op === 'release') {
+        await rows("update appointments set status='expired' where id=$1", id)
+        await event(id, u, 'released')
+        return {}
+      }
+      await available(a.slot)
+      check(
+        ['counter', 'momo', 'bank', 'card'].includes(b.method) && (b.method === 'counter' || demo),
+        'Cổng thanh toán chưa được cấu hình.',
+        400,
+      )
+      const promo =
+        b.code && (await one('select * from promos where code=$1 and active', str(b.code).toUpperCase()))
+      check(!b.code || promo, 'Mã khuyến mãi không hợp lệ.', 400)
+      await rows(
+        "update appointments set status='pending',fee=$1,method=$2,payment=$3 where id=$4",
+        Math.round((a.fee * (100 - (promo?.percent || 0))) / 100),
+        b.method,
+        b.method === 'counter' ? 'unpaid' : 'paid',
+        id,
+      )
+    } else if (op === 'move') {
+      check(mine || admin)
+      if (!['confirmed', 'pending'].includes(a.status)) conflict()
+      const s = await available(b.slot)
+      check(s.doctor === a.doctor && s.id !== a.slot, 'Chọn giờ khác của cùng bác sĩ.', 400)
+      await validatePatient(a.patient, s, id)
+      await rows("update appointments set slot=$1,status='pending' where id=$2", s.id, id)
+    } else if (op === 'collect' || op === 'refund') {
+      check(manager)
+      if (
+        op === 'collect'
+          ? a.payment !== 'unpaid' || !['confirmed', 'completed'].includes(a.status)
+          : a.payment !== 'refund_pending'
+      )
+        conflict()
+      await rows('update appointments set payment=$1 where id=$2', op === 'collect' ? 'paid' : 'refunded', id)
+    } else if (op === 'complete') {
+      check(assigned)
+      if (a.status !== 'confirmed') conflict()
+      await rows(
+        'insert into encounters(appointment,diagnosis,notes,drugs,follow_up,lab) values($1,$2,$3,$4,$5,$6)',
+        id,
+        need(b.diagnosis),
+        need(b.notes, 2000),
+        JSON.stringify((b.drugs || []).slice(0, 30).map((d) => ({ name: need(d.name), dose: need(d.dose) }))),
+        str(b.follow),
+        str(b.lab, 2000),
+      )
+      await rows("update appointments set status='completed' where id=$1", id)
+    } else {
+      check(assigned || admin || (mine && op === 'cancel'))
+      if (op === 'cancel' ? !['confirmed', 'pending'].includes(a.status) : a.status !== 'pending') conflict()
+      const next = { confirm: 'confirmed', reject: 'rejected', cancel: 'cancelled' }[op]
+      await rows(
+        "update appointments set status=$1,reason=$2,payment=case when $1<>'confirmed' and payment='paid' then 'refund_pending' else payment end where id=$3",
+        next,
+        op === 'confirm' ? '' : need(b.reason),
+        id,
+      )
+    }
+    await event(id, u, op)
+    const after = await appointment(id)
+    await inform(
+      after,
+      {
+        pay: 'Yêu cầu đặt lịch',
+        move: 'Đã đổi giờ khám',
+        collect: 'Đã thu phí',
+        refund: 'Đã hoàn tiền',
+        confirm: 'Lịch đã xác nhận',
+        cancel: 'Đã hủy lịch',
+        reject: 'Lịch bị từ chối',
+        complete: 'Đã hoàn tất khám',
+      }[op],
+      after.hour + ' · ' + after.day + ' · MC-' + id,
+    )
+    return { id }
+  }
+  if (op === 'slot' || op === 'toggleSlot') {
+    if (op === 'slot') {
+      check(manager || (doctor && id === u.id))
+      check(
+        b.day >= today() && b.day <= today(90) && !isNaN(Date.parse(b.day)),
+        'Chọn ngày hợp lệ trong 90 ngày tới.',
+        400,
+      )
+      const times = b.all ? schedule : [need(b.hour)]
+      for (const h of times)
+        await rows(
+          'insert into slots(doctor,day,hour) values($1,$2,$3) on conflict(doctor,day,hour) do update set enabled=true',
+          id,
+          b.day,
+          h,
+        )
+    } else {
+      const s = await one('select * from slots where id=$1 for update', id)
+      check(s && (manager || (doctor && s.doctor === u.id)))
+      check(
+        !(await one(
+          "select id from appointments where slot=$1 and status in ('held','pending','confirmed','completed')",
+          id,
+        )),
+        'Giờ này đã có người đặt.',
+        409,
+      )
+      await rows('update slots set enabled=not enabled where id=$1', id)
+    }
+    return {}
+  }
+  if (op === 'doctor') {
+    check(manager)
+    const fee = Number(b.fee),
+      years = Number(b.years)
+    check(
+      Number.isInteger(fee) && fee >= 0 && Number.isInteger(years) && years >= 0,
+      'Kiểm tra phí và số năm kinh nghiệm.',
+      400,
+    )
+    if (id) {
+      await rows("update accounts set name=$1 where id=$2 and role='doctor'", need(b.name), id)
+      await rows(
+        'update doctors set specialty=$1,fee=$2,years=$3,bio=$4,visible=$5 where id=$6',
+        b.specialty,
+        fee,
+        years,
+        str(b.bio),
+        !!b.visible,
+        id,
+      )
+      return { id }
+    }
+    check(str(b.password).length >= 8, 'Mật khẩu cần ít nhất 8 ký tự.', 400)
+    const a = await one(
+      "insert into accounts(role,email,phone,name,password) values('doctor',$1,$2,$3,$4) returning id",
+      email(b.email),
+      str(b.phone),
+      need(b.name),
+      digest(str(b.password)),
+    )
+    await rows(
+      'insert into doctors(id,specialty,fee,years,bio,visible) values($1,$2,$3,$4,$5,$6)',
+      a.id,
+      b.specialty,
+      fee,
+      years,
+      str(b.bio),
+      !!b.visible,
+    )
+    return a
+  }
+  if (op === 'specialty') {
+    check(manager)
+    if (id) await rows('update specialties set active=not active where id=$1', id)
+    else await rows('insert into specialties(name) values($1)', need(b.name))
+    return {}
+  }
+  if (op === 'staff') {
+    check(isSuper(u) && ['Quản lý', 'Lễ tân'].includes(b.level) && u.id !== id)
+    const info = JSON.stringify({ level: b.level })
+    if (id)
+      await rows(
+        "update accounts set info=$1 where id=$2 and role='admin' and info->>'level'<>'Super admin'",
+        info,
+        id,
+      )
+    else {
+      check(str(b.password).length >= 8, 'Mật khẩu cần ít nhất 8 ký tự.', 400)
+      await rows(
+        "insert into accounts(name,email,password,role,info) values($1,$2,$3,'admin',$4)",
+        need(b.name),
+        email(b.email),
+        digest(str(b.password)),
+        info,
+      )
+    }
+    return {}
+  }
+  if (op === 'lock') {
+    check(manager && id !== u.id)
+    const a = await one('select * from accounts where id=$1', id)
+    check(a && (a.role === 'patient' || (isSuper(u) && a.info.level !== 'Super admin')))
+    await rows('update accounts set active=not active where id=$1', id)
+    await rows('delete from sessions where owner=$1', id)
+    return {}
+  }
+  if (op === 'personal') {
+    if (id) await rows('delete from personal where id=$1 and owner=$2', id, u.id)
+    else {
+      check(
+        ['metric', 'family', 'reminder', 'preferences'].includes(b.kind) &&
+          JSON.stringify(b.content).length < 2500,
+      )
+      await rows(
+        'insert into personal(owner,kind,content) values($1,$2,$3)',
+        u.id,
+        b.kind,
+        JSON.stringify(b.content),
+      )
+    }
+    return {}
+  }
+  if (op === 'seen') {
+    await rows('update notifications set seen=true where owner=$1 and ($2=0 or id=$2)', u.id, id)
+    return {}
+  }
+  if (op === 'broadcast') {
+    check(manager && ['doctor', 'patient', 'all'].includes(b.role))
+    await rows(
+      "insert into notifications(owner,title,body) select id,$1,$2 from accounts where active and role<>'admin' and ($3='all' or role=$3)",
+      need(b.title),
+      need(b.body, 800),
+      b.role,
+    )
+    return {}
+  }
+  if (op === 'review') {
+    check(patient && Number(b.score) > 0 && Number(b.score) <= 5)
+    await rows(
+      'insert into reviews(owner,score,content) values($1,$2,$3)',
+      u.id,
+      b.score,
+      str(b.content, 800),
+    )
+    return {}
+  }
+  if (op === 'reply') {
+    check(manager)
+    const r = await one('update reviews set reply=$1 where id=$2 returning owner', need(b.reply), id)
+    await notify(r.owner, 'Phản hồi đánh giá', str(b.reply))
+    return {}
+  }
+  if (op === 'feedback') {
+    await rows(
+      'insert into reports(owner,title,content) values($1,$2,$3)',
+      u.id,
+      'Hỗ trợ',
+      need(b.content, 800),
+    )
+    return {}
+  }
+  if (op === 'promo') {
+    check(manager)
+    if (id) await rows('update promos set active=not active where id=$1', id)
+    else
+      await rows(
+        'insert into promos(code,percent) values($1,$2)',
+        need(b.code, 32).toUpperCase(),
+        Number(b.percent),
+      )
+    return {}
+  }
+  if (op === 'message') {
+    const other = await one('select role from accounts where active and id=$1', id)
+    check(
+      (patient && other?.role === 'doctor') ||
+        (doctor &&
+          other?.role === 'patient' &&
+          ((await allowPatient(u, id)) ||
+            (await one('select id from messages where sender=$1 and recipient=$2', id, u.id)))),
+    )
+    const file = b.file
+    if (file)
+      check(
+        file.data?.length < 2900000 &&
+          typeof file.data === 'string' &&
+          /^[a-zA-Z0-9+/=]+$/.test(file.data) &&
+          typeof file.name === 'string' &&
+          /\.(pdf|jpe?g|png)$/i.test(file.name),
+        'Chỉ nhận PDF, JPG, PNG dưới 2 MB.',
+        400,
+      )
+    await rows(
+      'insert into messages(sender,recipient,content,attachment) values($1,$2,$3,$4)',
+      u.id,
+      id,
+      file ? str(b.content) : need(b.content, 1500),
+      file ? JSON.stringify({ name: str(file.name, 120), data: file.data }) : null,
+    )
+    await notify(id, 'Tin nhắn mới', u.name + ' vừa gửi tin nhắn.')
+    return {}
+  }
+  if (op === 'file') {
+    const f = await one(
+      'select attachment from messages where id=$1 and (sender=$2 or recipient=$2)',
+      id,
+      u.id,
+    )
+    check(f?.attachment)
+    return f.attachment
+  }
+  if (op === 'xlsx') {
+    check(manager && [7, 30, 90].includes(b.days))
+    const ExcelJS = (await import('exceljs')).default
+    const workbook = new ExcelJS.Workbook()
+    const sheet = workbook.addWorksheet('Doanh thu')
+    sheet.columns = [
+      { header: 'Mã lịch', key: 'id', width: 16 },
+      { header: 'Ngày khám', key: 'day', width: 18 },
+      { header: 'Bác sĩ', key: 'doctor_name', width: 28 },
+      { header: 'Đã thu (VND)', key: 'fee', width: 23 },
+    ]
+    const paid = await rows(
+      appSQL + " where a.payment='paid' and s.day >= $1 and s.day <= $2 order by s.day",
+      today(1 - b.days),
+      today(),
+    )
+    sheet.addRows(paid.map((x) => ({ ...x, id: 'MC-' + x.id })))
+    sheet.addRow({ id: 'Tổng', fee: paid.reduce((t, x) => t + x.fee, 0) })
+    sheet.getColumn(4).numFmt = '#,##0'
+    sheet.getRow(1).font = { bold: true }
+    return { content: Buffer.from(await workbook.xlsx.writeBuffer()).toString('base64') }
+  }
+  if (op === 'tables') {
+    check(isSuper(u))
+    const queries = {
+      appointments: 'select id,slot,patient,status,fee,payment,method from appointments order by id desc',
+      slots: 'select id,doctor,day,hour,enabled from slots order by id desc',
+      doctors: 'select id,specialty,fee,years,visible from doctors order by id desc',
+      specialties: 'select * from specialties order by id desc',
+      events: 'select * from events order by id desc',
+    }
+    check(Object.hasOwn(queries, b.table))
+    return { rows: await rows(queries[b.table] + ' limit 100') }
+  }
+  check(false, 'Thao tác chưa hỗ trợ.', 404)
 }

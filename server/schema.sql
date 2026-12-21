@@ -32,3 +32,5 @@ FOREACH t IN ARRAY ARRAY['accounts','sessions','specialties','doctors','slots','
  EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY',t);
 END LOOP;
 END $$;
+ALTER TABLE encounters ADD COLUMN IF NOT EXISTS lab text DEFAULT '';
+CREATE UNIQUE INDEX IF NOT EXISTS unique_phone ON accounts(phone) WHERE phone<>'';

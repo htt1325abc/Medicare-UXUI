@@ -1,0 +1,43 @@
+{
+  "expo": {
+    "name": "MediCare+",
+    "slug": "medicare-plus",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "medicareplus",
+    "userInterfaceStyle": "light",
+    "android": {
+      "package": "vn.medicareplus.mobile",
+      "permissions": [
+        "POST_NOTIFICATIONS"
+      ]
+    },
+    "ios": {
+      "bundleIdentifier": "vn.medicareplus.mobile",
+      "infoPlist": {
+        "NSLocalNetworkUsageDescription": "Kết nối máy chủ MediCare+ trên mạng nội bộ."
+      }
+    },
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      "expo-secure-store",
+      "expo-notifications",
+      "expo-sharing",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "usesCleartextTraffic": true
+          }
+        }
+      ],
+      "expo-image-picker",
+      "expo-camera",
+      "@config-plugins/react-native-webrtc"
+    ],
+    "web": {
+      "output": "single"
+    }
+  }
+}

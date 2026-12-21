@@ -1,51 +1,164 @@
-import {PGlite} from '@electric-sql/pglite'
+import { PGlite } from '@electric-sql/pglite'
 import pg from 'pg'
-import {readFile} from 'node:fs/promises'
-import {scryptSync,randomBytes,timingSafeEqual} from 'node:crypto'
-export const digest=(s,salt=randomBytes(16).toString('hex'))=>salt+':'+scryptSync(s,salt,32).toString('hex')
-export const verify=(s,h)=> timingSafeEqual(Buffer.from(digest(s,h.split(':')[0])),Buffer.from(h))
-export const today=(n=0)=>new Date(Date.now()+7*3600000+n*86400000).toISOString().slice(0,10)
-export const clock=()=>new Date(Date.now()+7*3600000).toISOString().slice(11,16)
-export const db=process.env.DATABASE_URL?new pg.Client({connectionString:process.env.DATABASE_URL}):new PGlite(process.env.MED_DB || new URL('./data',import.meta.url).pathname)
-if(db.connect) await db.connect()
-export const rows=async (query,...args)=>(await db.query(query,args)).rows
-export const one=async (...args)=>(await rows(...args))[0]
-let queue=Promise.resolve()
-export function transaction(fn){
- const run=queue.then(async()=>{
-   await db.query('BEGIN')
-   try{const result=await fn();await db.query('COMMIT');return result}
-   catch(e){await db.query('ROLLBACK');throw e}
- })
- queue=run.catch(()=>{})
- return run
+import { readFile } from 'node:fs/promises'
+import { scryptSync, randomBytes, timingSafeEqual } from 'node:crypto'
+export const digest = (s, salt = randomBytes(16).toString('hex')) =>
+  salt + ':' + scryptSync(s, salt, 32).toString('hex')
+export const verify = (s, h) => timingSafeEqual(Buffer.from(digest(s, h.split(':')[0])), Buffer.from(h))
+export const today = (n = 0) => new Date(Date.now() + 7 * 3600000 + n * 86400000).toISOString().slice(0, 10)
+export const clock = () => new Date(Date.now() + 7 * 3600000).toISOString().slice(11, 16)
+export const db = process.env.DATABASE_URL
+  ? new pg.Client({ connectionString: process.env.DATABASE_URL })
+  : new PGlite(process.env.MED_DB || new URL('./data', import.meta.url).pathname)
+if (db.connect) await db.connect()
+export const rows = async (query, ...args) => (await db.query(query, args)).rows
+export const one = async (...args) => (await rows(...args))[0]
+let queue = Promise.resolve()
+export function transaction(fn) {
+  const run = queue.then(async () => {
+    await db.query('BEGIN')
+    try {
+      const result = await fn()
+      await db.query('COMMIT')
+      return result
+    } catch (e) {
+      await db.query('ROLLBACK')
+      throw e
+    }
+  })
+  queue = run.catch(() => {})
+  return run
 }
-export const schedule=['08:00','08:30','09:00','09:30','10:00','10:30','13:00','13:30','14:00','14:30','15:00','15:30','16:00']
-export async function setup(){
- const sql=await readFile(new URL('./schema.sql',import.meta.url),'utf8')
- if(db.exec)await db.exec(sql);else await db.query(sql)
- if((await one('select count(*) n from accounts')).n>0)return
- if(process.env.DATABASE_URL&&process.env.SEED_DEMO!=='1')return
- await transaction(async()=>{
- const pwd=digest('Medicare2026!')
- for(const [i,n] of ['Nguyễn Thảo Ly','Nguyễn Văn Minh','Quản trị viên','Trần Thị Lan','Lê Quốc Hưng','Phạm Ngọc Mai','Trần Văn Bình','Lê Hoàng Nam','Phạm Thị Hoa','Võ Minh An','Nguyễn Thu Hà'].entries()){
-  const username=['patient','doctor','admin','lan','hung','mai','binh','nam','hoa','an','ha'][i]
-  const role=i===2?'admin':[1,3,4,5,9,10].includes(i)?'doctor':'patient'
-  await rows('insert into accounts(name,email,phone,role,password,info) values($1,$2,$3,$4,$5,$6)',n,username+'@medicare.test','09000000'+String(i).padStart(2,'0'),role,pwd,JSON.stringify(role==='admin'?{level:'Super admin'}:role==='patient'?{dob:'1997-04-09',gender:'Nữ'}:{}))
- }
- for(const n of ['Nội khoa','Nhi khoa','Da liễu','Tim mạch','Ngoại khoa','Sản phụ khoa','Tai mũi họng','Răng hàm mặt'])await rows('insert into specialties(name) values($1)',n)
- for(const [id,sp,years,photo] of [[2,1,12,1],[4,2,12,2],[5,4,9,3],[6,3,8,4],[10,5,10,5],[11,6,7,6]]){
- await rows('insert into doctors(id,specialty,years,fee,photo,rating) values($1,$2,$3,$4,$5,$6)',id,sp,years,sp===1?200000:250000,photo,years===12?4.9:4.8)
- }
- await rows("insert into slots(doctor,day,hour) select id,days,hours from doctors cross join unnest($1::text[]) days cross join unnest($2::text[]) hours",Array.from({length:15},(_,i)=>today(i)),schedule)
- for(const [n,h,p,status,symptoms] of [[1,'10:00',1,'confirmed','Khám định kỳ'],[1,'09:00',7,'pending','Tái khám'],[0,'14:00',8,'pending','Khám tổng quát'],[0,'15:30',9,'confirmed','Tái khám'],[-5,'10:30',1,'completed','Khám định kỳ']]){
- const {id}=await one("insert into slots(doctor,day,hour) values(2,$1,$2) on conflict(doctor,day,hour) do update set enabled=true returning id",today(n),h)
- const a=await one("insert into appointments(slot,patient,booked_by,status,fee,symptoms,payment) values($1,$2,$2,$3,200000,$4,$5) returning id",id,p,status,symptoms,n<0?'paid':'unpaid')
- if(n<0)await rows("insert into encounters(appointment,diagnosis,notes,drugs) values($1,$2,$3,$4)",a.id,'Khám sức khỏe định kỳ','Đã ghi nhận kết quả khám. Bệnh nhân muốn sắp xếp lịch vào buổi sáng. Đã hẹn kiểm tra lại theo lịch.',JSON.stringify([{name:'Thuốc mẫu A',dose:'Theo hướng dẫn đã ký của bác sĩ'}]))
- }
- await rows("insert into messages(sender,recipient,content) values(1,2,'Chào bác sĩ, tôi muốn hỏi về lịch tái khám.'),(2,1,'Chào Ly, bạn có thể xem lịch trong mục Lịch hẹn nhé.')")
- await rows("insert into notifications(owner,title,body,appointment) values(1,'Lịch khám đã xác nhận','Bạn có lịch khám với BS. Nguyễn Văn Minh.',1),(2,'Lịch hẹn mới','Có lịch hẹn đang chờ bạn xác nhận.',2),(3,'Yêu cầu đặt lịch','Có lịch hẹn mới cần xử lý.',2)")
- await rows("insert into promos(code,percent) values('KHAMMOI20',20)")
- await rows("insert into personal(owner,kind,content) values(1,'metric',$1),(1,'metric',$2)",JSON.stringify({name:'Cân nặng',value:'52',day:today(-2)}),JSON.stringify({name:'Cân nặng',value:'52.5',day:today()}))
- })
+export const schedule = [
+  '08:00',
+  '08:30',
+  '09:00',
+  '09:30',
+  '10:00',
+  '10:30',
+  '13:00',
+  '13:30',
+  '14:00',
+  '14:30',
+  '15:00',
+  '15:30',
+  '16:00',
+]
+export async function setup() {
+  const sql = await readFile(new URL('./schema.sql', import.meta.url), 'utf8')
+  if (db.exec) await db.exec(sql)
+  else await db.query(sql)
+  if ((await one('select count(*) n from accounts')).n > 0) return
+  if (process.env.DATABASE_URL && process.env.SEED_DEMO !== '1') return
+  await transaction(async () => {
+    const pwd = digest('Medicare2026!')
+    for (const [i, n] of [
+      'Nguyễn Thảo Ly',
+      'Nguyễn Văn Minh',
+      'Quản trị viên',
+      'Trần Thị Lan',
+      'Lê Quốc Hưng',
+      'Phạm Ngọc Mai',
+      'Trần Văn Bình',
+      'Lê Hoàng Nam',
+      'Phạm Thị Hoa',
+      'Võ Minh An',
+      'Nguyễn Thu Hà',
+    ].entries()) {
+      const username = ['patient', 'doctor', 'admin', 'lan', 'hung', 'mai', 'binh', 'nam', 'hoa', 'an', 'ha'][
+        i
+      ]
+      const role = i === 2 ? 'admin' : [1, 3, 4, 5, 9, 10].includes(i) ? 'doctor' : 'patient'
+      await rows(
+        'insert into accounts(name,email,phone,role,password,info) values($1,$2,$3,$4,$5,$6)',
+        n,
+        username + '@medicare.test',
+        '09000000' + String(i).padStart(2, '0'),
+        role,
+        pwd,
+        JSON.stringify(
+          role === 'admin'
+            ? { level: 'Super admin' }
+            : role === 'patient'
+              ? { dob: '1997-04-09', gender: 'Nữ' }
+              : {},
+        ),
+      )
+    }
+    for (const n of [
+      'Nội khoa',
+      'Nhi khoa',
+      'Da liễu',
+      'Tim mạch',
+      'Ngoại khoa',
+      'Sản phụ khoa',
+      'Tai mũi họng',
+      'Răng hàm mặt',
+    ])
+      await rows('insert into specialties(name) values($1)', n)
+    for (const [id, sp, years, photo] of [
+      [2, 1, 12, 1],
+      [4, 2, 12, 2],
+      [5, 4, 9, 3],
+      [6, 3, 8, 4],
+      [10, 5, 10, 5],
+      [11, 6, 7, 6],
+    ]) {
+      await rows(
+        'insert into doctors(id,specialty,years,fee,photo,rating) values($1,$2,$3,$4,$5,$6)',
+        id,
+        sp,
+        years,
+        sp === 1 ? 200000 : 250000,
+        photo,
+        years === 12 ? 4.9 : 4.8,
+      )
+    }
+    await rows(
+      'insert into slots(doctor,day,hour) select id,days,hours from doctors cross join unnest($1::text[]) days cross join unnest($2::text[]) hours',
+      Array.from({ length: 15 }, (_, i) => today(i)),
+      schedule,
+    )
+    for (const [n, h, p, status, symptoms] of [
+      [1, '10:00', 1, 'confirmed', 'Khám định kỳ'],
+      [1, '09:00', 7, 'pending', 'Tái khám'],
+      [0, '14:00', 8, 'pending', 'Khám tổng quát'],
+      [0, '15:30', 9, 'confirmed', 'Tái khám'],
+      [-5, '10:30', 1, 'completed', 'Khám định kỳ'],
+    ]) {
+      const { id } = await one(
+        'insert into slots(doctor,day,hour) values(2,$1,$2) on conflict(doctor,day,hour) do update set enabled=true returning id',
+        today(n),
+        h,
+      )
+      const a = await one(
+        'insert into appointments(slot,patient,booked_by,status,fee,symptoms,payment) values($1,$2,$2,$3,200000,$4,$5) returning id',
+        id,
+        p,
+        status,
+        symptoms,
+        n < 0 ? 'paid' : 'unpaid',
+      )
+      if (n < 0)
+        await rows(
+          'insert into encounters(appointment,diagnosis,notes,drugs) values($1,$2,$3,$4)',
+          a.id,
+          'Khám sức khỏe định kỳ',
+          'Đã ghi nhận kết quả khám. Bệnh nhân muốn sắp xếp lịch vào buổi sáng. Đã hẹn kiểm tra lại theo lịch.',
+          JSON.stringify([{ name: 'Thuốc mẫu A', dose: 'Theo hướng dẫn đã ký của bác sĩ' }]),
+        )
+    }
+    await rows(
+      "insert into messages(sender,recipient,content) values(1,2,'Chào bác sĩ, tôi muốn hỏi về lịch tái khám.'),(2,1,'Chào Ly, bạn có thể xem lịch trong mục Lịch hẹn nhé.')",
+    )
+    await rows(
+      "insert into notifications(owner,title,body,appointment) values(1,'Lịch khám đã xác nhận','Bạn có lịch khám với BS. Nguyễn Văn Minh.',1),(2,'Lịch hẹn mới','Có lịch hẹn đang chờ bạn xác nhận.',2),(3,'Yêu cầu đặt lịch','Có lịch hẹn mới cần xử lý.',2)",
+    )
+    await rows("insert into promos(code,percent) values('KHAMMOI20',20)")
+    await rows(
+      "insert into personal(owner,kind,content) values(1,'metric',$1),(1,'metric',$2)",
+      JSON.stringify({ name: 'Cân nặng', value: '52', day: today(-2) }),
+      JSON.stringify({ name: 'Cân nặng', value: '52.5', day: today() }),
+    )
+  })
 }

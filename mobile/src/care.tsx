@@ -67,6 +67,7 @@ const articles = [
     'Nếu có hẹn tái khám, ghi lại ngày và đặt giờ với bác sĩ. Kiểm tra trạng thái xác nhận trong mục Lịch hẹn.',
   ],
 ]
+import { FollowCard } from './aftercare'
 export function Care() {
   const { data: d, screen: s, p, go, run, toast } = useApp()
   const [name, N] = useState(p.name || ''),
@@ -78,9 +79,7 @@ export function Care() {
   const a = byId(d.appointments, p.id),
     result = d.results.find((r) => r.appointment === p.id)
   const kind = s === 'family' ? 'family' : s === 'metrics' ? 'metric' : 'reminder'
-  const list = d.personal.filter(
-    (x) => x.kind === kind && (kind !== 'metric' || x.content.name === metric),
-  )
+  const list = d.personal.filter((x) => x.kind === kind && (kind !== 'metric' || x.content.name === metric))
   if (s === 'health')
     return (
       <Page root title="Hồ sơ sức khỏe">
@@ -173,6 +172,11 @@ export function Care() {
                   <T>{result.notes}</T>
                   {!!result.follow_up && <KV k="Tái khám" v={result.follow_up} />}
                 </Card>
+                {d.follows
+                  .filter((f) => f.origin === a.id)
+                  .map((f) => (
+                    <FollowCard key={f.origin} f={f} />
+                  ))}
                 {!!result.lab && (
                   <Card>
                     <T w={700}>Kết quả xét nghiệm</T>
@@ -193,7 +197,7 @@ export function Care() {
                   </T>
                   <T>{x.dose}</T>
                   {d.me.role === 'patient' && (
-                    <Link onPress={() => go('reminders', { name: x.name })}>Tạo lời nhắc</Link>
+                    <Link onPress={() => go('reminderForm', { id: a.id, drug: i })}>Tạo lời nhắc</Link>
                   )}
                 </Card>
               ))
@@ -250,9 +254,7 @@ export function Care() {
       'https://www.google.com/maps/dir/?api=1&destination=' +
       encodeURIComponent(title + ', ' + address) +
       '&travelmode=' +
-      ({ 'Ô tô': 'driving', 'Đi bộ': 'walking', 'Xe máy': 'two-wheeler', 'Xe buýt': 'transit' } as any)[
-        mode
-      ]
+      ({ 'Ô tô': 'driving', 'Đi bộ': 'walking', 'Xe máy': 'two-wheeler', 'Xe buýt': 'transit' } as any)[mode]
     return (
       <Page title={s === 'map' ? 'Chỉ đường' : 'Thông tin bệnh viện'}>
         <Card>

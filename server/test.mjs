@@ -331,3 +331,64 @@ test('receptionist cannot read clinical or financial data, concurrent doctors ca
   await assert.rejects(step(y, 'call', 1, other), /trong ngày/)
   assert.ok((await data(admin)).queueStats.some((r) => r.started > 0))
 })
+
+async function activeExam(t, n) {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse(today(n) + 'T18:00:00+07:00') })
+  const id = await confirmed('17:00')
+  await step(id, 'checkin', 0, admin)
+  await step(id, 'call', 1, doctor)
+  await step(id, 'start', 2, doctor)
+  return id
+}
+test('follow-up ownership, one concurrent booking, cancellation, reminder log and privacy', async (t) => {
+  const id = await activeExam(t, 4)
+  await call('personal', { kind: 'family', content: { name: 'Lan Anh', value: 'Con' } }, patient)
+  const family = (await data(patient)).personal.find((x) => x.kind === 'family').id
+  await rows('update appointments set family_id=$1 where id=$2', family, id)
+  const body = {
+    id,
+    notes: 'mẫu',
+    diagnosis: 'ví dụ',
+    drugs: [{ name: 'A', dose: 'B' }],
+    starts: today(1),
+    ends: today(3),
+  }
+  await assert.rejects(call('complete', { ...body, starts: '2026-02-30' }, doctor))
+  await call('complete', body, doctor)
+  const slots = (await data(patient)).slots.filter((s) => s.day === today(1) && s.doctor === 2)
+  const book = { id: slots[0].id, family, key: 'follow', followId: id }
+  await assert.rejects(call('hold', { ...book, family: null }, patient))
+  await assert.rejects(call('hold', book, second))
+  const result = await Promise.allSettled([
+    call('hold', book, patient),
+    call('hold', { ...book, id: slots[1].id, key: 'parallel' }, patient),
+  ])
+  assert.deepEqual(
+    result.map((r) => r.status),
+    ['fulfilled', 'rejected'],
+  )
+  const next = result[0].value.id
+  await call('pay', { id: next, method: 'counter' }, patient)
+  assert.equal((await data(admin)).follows.find((f) => f.origin === id).next_id, next)
+  const late = (await data(patient)).slots.find((s) => s.day === today(4) && s.doctor === 2)
+  await assert.rejects(call('move', { id: next, slot: late.id }, patient))
+  await call('cancel', { id: next, reason: 'bận' }, patient)
+  assert.equal((await data(patient)).follows.find((f) => f.origin === id).next_id, null)
+  await call('hold', { ...book, key: 'retry' }, patient)
+  const r = { id, drug: 0, hour: '19:00', starts: today(), ends: today(4) }
+  await assert.rejects(call('planReminder', r, second))
+  await assert.rejects(call('planReminder', { ...r, drug: 1 }, patient))
+  const plan = await call('planReminder', r, patient)
+  await assert.rejects(call('planReminder', r, patient))
+  const log = { id: plan.id, day: today(), state: 'taken' }
+  await assert.rejects(call('logReminder', log, second))
+  await call('logReminder', log, patient)
+  await call('logReminder', { ...log, state: 'skipped' }, patient)
+  assert.deepEqual(
+    (await data(patient)).logs.map((l) => l.state),
+    ['skipped'],
+  )
+  for (const token of [admin, doctor, second]) assert.equal((await data(token)).logs.length, 0)
+  await call('stopReminder', plan, patient)
+  await assert.rejects(call('logReminder', log, patient))
+})

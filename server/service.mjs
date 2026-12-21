@@ -1,3 +1,4 @@
+import { aftercare, reminders, validateFollow, dateRange } from './aftercare.mjs'
 import { changeQueue, readQueue } from './queue.mjs'
 import { rows, one, digest, verify, today, clock, schedule, ensureRooms } from './db.mjs'
 import { randomBytes, randomInt, createHash } from 'node:crypto'
@@ -102,6 +103,7 @@ async function snapshot(u) {
       )
     : []
   return {
+    ...(await aftercare(u, appointments)),
     me: u,
     day: today(),
     clock: clock(),
@@ -263,6 +265,7 @@ export async function service(op, b = {}, token = '') {
     manager = admin && price(u)
   const id = Number(b.id) || 0
   if (op === 'data') return snapshot(u)
+  if (['planReminder', 'stopReminder', 'logReminder'].includes(op)) return reminders(op, b, u)
   if (op === 'sampleVisit') {
     check(isSuper(u) && demo && !process.env.DATABASE_URL)
     const current = clock()
@@ -365,8 +368,12 @@ export async function service(op, b = {}, token = '') {
     }
     const s = await available(id)
     await validatePatient(p, s)
+    if (b.followId) {
+      check(patient)
+      await validateFollow(b.followId, p, family, s)
+    }
     const a = await one(
-      "insert into appointments(slot,patient,booked_by,status,symptoms,fee,expires,request_id,family_id) values($1,$2,$3,'held',$4,$5,now()+interval '5 minutes',$6,$7) returning id,status",
+      "insert into appointments(slot,patient,booked_by,status,symptoms,fee,expires,request_id,family_id,follow_id) values($1,$2,$3,'held',$4,$5,now()+interval '5 minutes',$6,$7,$8) returning id,status",
       id,
       p,
       u.id,
@@ -374,6 +381,7 @@ export async function service(op, b = {}, token = '') {
       s.fee,
       request,
       family,
+      b.followId || null,
     )
     await event(a.id, u, 'held')
     return a
@@ -446,6 +454,7 @@ export async function service(op, b = {}, token = '') {
       if (!['confirmed', 'pending'].includes(a.status)) conflict()
       const s = await available(b.slot)
       check(s.doctor === a.doctor && s.id !== a.slot, 'Chọn giờ khác của cùng bác sĩ.', 400)
+      if (a.follow_id) await validateFollow(a.follow_id, a.patient, a.family_id, s)
       await validatePatient(a.patient, s, id)
       await rows("update appointments set slot=$1,status='pending' where id=$2", s.id, id)
     } else if (op === 'collect' || op === 'refund') {
@@ -478,6 +487,15 @@ export async function service(op, b = {}, token = '') {
         str(b.follow),
         str(b.lab, 2000),
       )
+      if (b.starts || b.ends) {
+        dateRange(b.starts, b.ends || b.starts, today(1), today(365))
+        await rows(
+          'insert into follow_ups(origin,starts,ends) values($1,$2,$3)',
+          id,
+          b.starts,
+          b.ends || b.starts,
+        )
+      }
       await rows("update appointments set status='completed' where id=$1", id)
       await rows(
         "update visit_queue set state='done',finished=coalesce(finished,now()),version=version+1 where appointment=$1 and state='in_progress'",
@@ -769,11 +787,12 @@ export async function service(op, b = {}, token = '') {
     check(isSuper(u))
     const queries = {
       appointments:
-        'select id,slot,patient,family_id,status,fee,payment,method from appointments order by id desc',
+        'select id,slot,patient,family_id,follow_id,status,fee,payment,method from appointments order by id desc',
       slots: 'select id,doctor,room_id,day,hour,enabled from slots order by id desc',
       doctors: 'select id,specialty,fee,years,visible from doctors order by id desc',
       specialties: 'select * from specialties order by id desc',
       events: 'select id,appointment,actor,action,created,detail from events order by id desc',
+      follow_ups: 'select * from follow_ups order by origin desc',
       rooms: 'select id,code,name,doctor,active from rooms order by id desc',
       visit_queue:
         'select id,appointment,room,visit_day,queue_no,state,arrived,called,started,finished,version from visit_queue order by id desc',

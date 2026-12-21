@@ -77,3 +77,24 @@ BEGIN
 END $$;
 CREATE OR REPLACE TRIGGER default_room BEFORE INSERT ON slots
  FOR EACH ROW EXECUTE FUNCTION assign_clinic_room();
+
+-- Follow-up dates are explicit. Never parse legacy encounter text.
+CREATE TABLE IF NOT EXISTS follow_ups (
+ origin int PRIMARY KEY REFERENCES encounters(appointment), starts text NOT NULL, ends text NOT NULL CHECK(ends>=starts)
+);
+ALTER TABLE appointments ADD COLUMN IF NOT EXISTS follow_id int REFERENCES follow_ups(origin);
+CREATE UNIQUE INDEX IF NOT EXISTS active_follow ON appointments(follow_id)
+ WHERE follow_id IS NOT NULL AND status IN ('held','pending','confirmed','completed');
+CREATE TABLE IF NOT EXISTS reminder_plans (
+ id serial PRIMARY KEY, appointment int NOT NULL REFERENCES encounters(appointment), drug int NOT NULL CHECK(drug>=0),
+ hour text NOT NULL CHECK(hour ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'),
+ starts text NOT NULL, ends text NOT NULL CHECK(ends>=starts), enabled boolean NOT NULL DEFAULT true
+);
+CREATE UNIQUE INDEX IF NOT EXISTS reminder_time ON reminder_plans(appointment,drug,hour,starts) WHERE enabled;
+CREATE TABLE IF NOT EXISTS reminder_logs (
+ plan int REFERENCES reminder_plans, day text NOT NULL, state text NOT NULL CHECK(state in ('taken','skipped')),
+ changed timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(plan,day)
+);
+ALTER TABLE follow_ups ENABLE ROW LEVEL SECURITY;
+ALTER TABLE reminder_plans ENABLE ROW LEVEL SECURITY;
+ALTER TABLE reminder_logs ENABLE ROW LEVEL SECURITY;

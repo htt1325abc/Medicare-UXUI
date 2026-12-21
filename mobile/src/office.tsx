@@ -75,7 +75,16 @@ function TableBrowser() {
         PostgreSQL
       </T>
       <Chips
-        options={['slots', 'appointments', 'visit_queue', 'rooms', 'doctors', 'specialties', 'events']}
+        options={[
+          'slots',
+          'appointments',
+          'visit_queue',
+          'follow_ups',
+          'rooms',
+          'doctors',
+          'specialties',
+          'events',
+        ]}
         value={table}
         set={Tb}
       />

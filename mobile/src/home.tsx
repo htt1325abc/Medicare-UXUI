@@ -309,6 +309,14 @@ function PatientHome() {
           Tìm bác sĩ, chuyên khoa
         </Muted>
       </Hit>
+      <Card>
+        <Menu
+          icon={CalendarCheck2}
+          title="Việc hôm nay"
+          sub="Nhắc thuốc, lời dặn và đặt tái khám"
+          onPress={() => go('aftercare')}
+        />
+      </Card>
       {visit && shortcuts}
       {last && (!visit || last.day === d.day) && (
         <Menu
@@ -733,6 +741,12 @@ function AdminHome() {
         ))}
       </View>
       <Chart home={permitted} />
+      <Menu
+        icon={CalendarCheck2}
+        title="Tái khám chưa đặt"
+        sub={d.follows.filter((f) => !f.next_id && f.ends >= d.day).length + ' đề xuất còn hạn'}
+        onPress={() => go('aftercare')}
+      />
       <Menu title="Quản lý bác sĩ" icon={Stethoscope} onPress={() => tab('doctors')} />
     </Page>
   )

@@ -144,7 +144,14 @@ export function Visits() {
     manage = admin && d.me.info.level !== 'Lễ tân'
   const a = byId(d.appointments, p.id),
     doc = byId(d.doctors, ['doctor', 'book', 'review'].includes(s) ? p.id : a?.doctor)
-  const slots = d.slots.filter((x) => x.doctor === doc?.id && x.enabled && x.day + x.hour > d.day + d.clock)
+  const follow = d.follows.find((f) => f.origin === (p.followId || byId(d.appointments, p.move)?.follow_id))
+  const slots = d.slots.filter(
+    (x) =>
+      (!follow || (x.day >= follow.starts && x.day <= follow.ends)) &&
+      x.doctor === doc?.id &&
+      x.enabled &&
+      x.day + x.hour > d.day + d.clock,
+  )
   const free = slots.filter((x) => !x.taken)
   const [day, D] = useScreenValue(
       'day',
@@ -337,7 +344,10 @@ export function Visits() {
             <Muted>{doc.specialty_name} · Bệnh viện Đà Nẵng</Muted>
           </View>
         </View>
-        {patient && !p.move && (members.length > 0 || missingMember) && (
+        {follow && (
+          <KV k={'Tái khám · MC-' + follow.origin} v={byId(d.appointments, follow.origin)?.patient_name} />
+        )}
+        {patient && !follow && !p.move && (members.length > 0 || missingMember) && (
           <>
             <T w={600}>Người khám</T>
             <View style={[row, { flexWrap: 'wrap' }]}>
@@ -457,7 +467,14 @@ export function Visits() {
           <Btn
             disabled={!selection || missingMember}
             onPress={async () => {
-              const r = await run('hold', { id: slot, key, patient: p.patient, symptoms: sym, family })
+              const r = await run('hold', {
+                id: slot,
+                key,
+                patient: p.patient,
+                symptoms: sym,
+                family,
+                followId: p.followId,
+              })
               if (r) go('pay', { id: r.id }, true)
             }}
           >
@@ -497,7 +514,17 @@ export function Visits() {
             action={a.status === 'expired' ? 'Chọn giờ khác' : 'Xem lịch'}
             onPress={() =>
               a.status === 'expired'
-                ? go('book', { id: a.doctor, sym: a.symptoms, family: a.family_id, patient: a.patient }, true)
+                ? go(
+                    'book',
+                    {
+                      id: a.doctor,
+                      sym: a.symptoms,
+                      family: a.family_id,
+                      followId: a.follow_id,
+                      patient: a.patient,
+                    },
+                    true,
+                  )
                 : tab('visits')
             }
           >
@@ -787,6 +814,16 @@ export function Visits() {
         {a.symptoms && <KV k="Lý do khám" v={a.symptoms} />}
         {a.reason && <KV k="Lý do" v={a.reason} />}
       </Card>
+      {!!a.follow_id && (
+        <Link onPress={() => go('detail', { id: a.follow_id })}>Lần trước · MC-{a.follow_id}</Link>
+      )}
+      {d.follows
+        .filter((f) => f.origin === a.id && f.next_id)
+        .map((f) => (
+          <Link key={f.origin} onPress={() => go('detail', { id: f.next_id })}>
+            Lịch tái khám · MC-{f.next_id}
+          </Link>
+        ))}
       {a.status === 'held' && <Btn onPress={() => go('pay', { id: a.id })}>Tiếp tục thanh toán</Btn>}
       {!patient && pending && (
         <View style={row}>

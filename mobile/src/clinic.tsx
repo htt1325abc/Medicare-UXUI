@@ -1,3 +1,4 @@
+import { Dates } from './aftercare'
 import { canComplete } from './schedule'
 import React, { useState, useRef, useEffect } from 'react'
 import { View, ScrollView, Platform } from 'react-native'
@@ -108,9 +109,7 @@ function Chat() {
         <IconBtn
           label="Gọi video"
           icon={Video}
-          onPress={() =>
-            messages.length ? go('video', p) : toast('Gửi tin nhắn đầu tiên trước khi gọi.')
-          }
+          onPress={() => (messages.length ? go('video', p) : toast('Gửi tin nhắn đầu tiên trước khi gọi.'))}
         />
       }
       footer={
@@ -197,12 +196,14 @@ export function Clinic() {
     [summary, U] = useState<Row>()
   const [diagnosis, D] = useState(p.diagnosis || ''),
     [notes, N] = useState(p.notes || ''),
+    [starts, setStart] = useState(p.starts || ''),
+    [ends, setEnd] = useState(p.ends || ''),
     [follow, H] = useState(p.follow || ''),
     [drugs, G] = useState<Row[]>(p.drugs || []),
     [drug, A] = useState(''),
     [dose, B] = useState('')
   const [lab, Lab] = useState(p.lab || '')
-  const exam = { lab, diagnosis, notes, follow, drugs, id: p.id }
+  const exam = { starts, ends, lab, diagnosis, notes, follow, drugs, id: p.id }
   const visits = d.appointments.filter((x) => ['confirmed', 'completed'].includes(x.status))
   if (s === 'chat') return <Chat />
   if (s === 'video') return <Call />
@@ -389,8 +390,8 @@ export function Clinic() {
             </T>
           </View>
           <Muted>
-            Trích câu quan trọng từ lý do khám và tối đa ba lần khám gần nhất do bạn phụ trách. Không gửi
-            dữ liệu ra ngoài.
+            Trích câu quan trọng từ lý do khám và tối đa ba lần khám gần nhất do bạn phụ trách. Không gửi dữ
+            liệu ra ngoài.
           </Muted>
         </Card>
         {p.id && a ? (
@@ -483,11 +484,7 @@ export function Clinic() {
               title={x.name}
               sub={x.dose}
               end={
-                <IconBtn
-                  icon={Trash2}
-                  label="Xóa thuốc"
-                  onPress={() => G(drugs.filter((_, k) => k !== i))}
-                />
+                <IconBtn icon={Trash2} label="Xóa thuốc" onPress={() => G(drugs.filter((_, k) => k !== i))} />
               }
             />
           </Card>
@@ -561,7 +558,11 @@ export function Clinic() {
         />
       </Card>
       <Field label="Kết quả xét nghiệm (nếu có)" value={lab} onChange={Lab} multi />
-      <Field label="Hẹn tái khám" value={follow} onChange={H} placeholder="Ngày hoặc thời gian dự kiến" />
+      <Card>
+        <Section>Hẹn tái khám · tùy chọn</Section>
+        <Dates optional start={starts} end={ends} setStart={setStart} setEnd={setEnd} />
+        <Field label="Ghi chú tái khám" value={follow} onChange={H} placeholder="Lời dặn thêm" />
+      </Card>
     </Page>
   )
 }

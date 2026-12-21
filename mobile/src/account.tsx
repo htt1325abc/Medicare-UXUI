@@ -1,3 +1,4 @@
+import appConfig from '../app.json'
 import React, { useState } from 'react'
 import { View, Switch } from 'react-native'
 import {
@@ -105,11 +106,7 @@ export function Account() {
           {menu('Thông tin cá nhân', UserRound, 'profile')}
           {patient && menu('Hồ sơ gia đình', Users, 'family')}
           {doctor && (
-            <Menu
-              title="Lịch làm việc"
-              icon={CalendarClock}
-              onPress={() => go('schedule', { id: u.id })}
-            />
+            <Menu title="Lịch làm việc" icon={CalendarClock} onPress={() => go('schedule', { id: u.id })} />
           )}
           {menu('Đổi mật khẩu', LockKeyhole, 'password')}
           {menu('Thông báo', Bell, 'notices')}
@@ -123,7 +120,7 @@ export function Account() {
         <Btn kind="danger" icon={LogOut} onPress={() => go('logout')}>
           Đăng xuất
         </Btn>
-        <Muted center>MediCare+ · Phiên bản 2.0.0</Muted>
+        <Muted center>MediCare+ · Phiên bản {appConfig.expo.version}</Muted>
       </Page>
     )
   if (s === 'profile')
@@ -248,14 +245,8 @@ export function Account() {
               'Đổi lịch khám thế nào?',
               'Mở Lịch hẹn, chọn lịch và bấm Thay đổi lịch. Sau khi chọn giờ mới, lịch sẽ chờ duyệt lại.',
             ],
-            [
-              'Kết quả khám ở đâu?',
-              'Bác sĩ cần ký xác nhận trước khi bệnh nhân thấy kết quả trong Hồ sơ.',
-            ],
-            [
-              'Làm sao để cập nhật ca làm?',
-              'Bác sĩ mở Cá nhân → Lịch làm việc và chọn ngày cần thay đổi.',
-            ],
+            ['Kết quả khám ở đâu?', 'Bác sĩ cần ký xác nhận trước khi bệnh nhân thấy kết quả trong Hồ sơ.'],
+            ['Làm sao để cập nhật ca làm?', 'Bác sĩ mở Cá nhân → Lịch làm việc và chọn ngày cần thay đổi.'],
           ].map(([t, b], i) => (
             <Menu
               title={t}
@@ -289,8 +280,7 @@ export function Account() {
             thiết. Nhân viên điều phối có thể xem thông tin liên hệ và lịch hẹn.
           </Muted>
           <Muted>
-            Camera và micro chỉ được mở khi bạn tham gia cuộc gọi. Quản lý quyền trong cài đặt của thiết
-            bị.
+            Camera và micro chỉ được mở khi bạn tham gia cuộc gọi. Quản lý quyền trong cài đặt của thiết bị.
           </Muted>
         </Card>
       </Page>
@@ -299,7 +289,7 @@ export function Account() {
     <Page title="Giới thiệu ứng dụng">
       <Card>
         <Brand />
-        <Pill>Phiên bản thử nghiệm 2.0.0</Pill>
+        <Pill>Phiên bản thử nghiệm {appConfig.expo.version}</Pill>
         <T>
           MediCare+ kết nối bệnh nhân, bác sĩ và quản trị viên để đặt lịch, tư vấn và quản lý kết quả khám.
         </T>

@@ -1,5 +1,7 @@
 # MediCare+ V3 · Từ quầy tiếp nhận đến lần tái khám
 
+Đã triển khai V3.0 đến V3.3 trong bản thử ngày 22/12/2026. [Xem hướng dẫn chạy](../README.md) · [Xem kiểm thử](../TESTING.md). Phần dưới giữ kế hoạch và dự toán ban đầu.
+
 Đề xuất ngày 21/12/2026 dựa trên [V2 tại a3210bd](https://github.com/htt1325abc/Medicare-UXUI/tree/a3210bd). [Mở mô phỏng ba vai trò](v3/index.html) trong trình duyệt sau khi tải về máy. Mô phỏng dùng dữ liệu giả, độc lập với ứng dụng V2.
 
 **Ưu tiên bản V3.0 cho ngày đi khám.** Mở ba phiên trên cùng mã lịch. Lễ tân xác nhận người bệnh đã đến. Bệnh nhân nhận số thứ tự, thấy số người đang chờ trước mình. Bác sĩ gọi số và mở đúng hồ sơ. Lễ tân nhìn thấy phòng nào đang bận và ai còn chờ. Khi bác sĩ phát hành kết quả, cả ba màn cùng đổi trạng thái. Đây là kịch bản nghiệm thu đầu tiên.
@@ -95,7 +97,7 @@ Cập nhật đồng thời [bộ lọc mobile](../mobile/src/schedule.ts), [x�
 4. Kết thúc ca, khởi động lại backend và đối chiếu `appointments`, `visit_queue`, `events` theo mã. Phiên bác sĩ và bệnh nhân thấy kết quả đúng quyền. Lễ tân không thấy nội dung khám hoặc doanh thu.
 5. Chạy lại 15 bài kiểm thử V2 sau khi điều chỉnh dữ liệu đầu vào theo bước tiếp nhận mới. Bổ sung ca trùng số, sai bác sĩ, chưa tới giờ, thu hồi, vắng, ca qua ngày và sai người thân. So giao diện ở 360, 390 và 430 px, cỡ chữ 130%.
 
-**Cách đánh giá** · Đo từ lúc mở quầy tới lúc cấp số, từ lúc xác nhận đến tới lúc bắt đầu khám, tỷ lệ lịch vắng trong số lịch đã đến hạn và tỷ lệ đề xuất tái khám được đặt trong hạn. Hiển thị riêng cỡ mẫu và khoảng ngày. Mục tiêu thử trong mạng cục bộ là cập nhật sang hai phiên còn lại trong 2 giây ở ít nhất 19/20 lần và không cấp trùng số trong thử nghiệm đồng thời. Chưa có kết quả đo V3.
+**Cách đánh giá** · Đo từ lúc mở quầy tới lúc cấp số, từ lúc xác nhận đến tới lúc bắt đầu khám, tỷ lệ lịch vắng trong số lịch đã đến hạn và tỷ lệ đề xuất tái khám được đặt trong hạn. Hiển thị riêng cỡ mẫu và khoảng ngày. Mục tiêu thử trong mạng cục bộ là cập nhật sang hai phiên còn lại trong 2 giây ở ít nhất 19/20 lần và không cấp trùng số trong thử nghiệm đồng thời. Kết quả đo trên máy phát triển được cập nhật trong [TESTING.md](../TESTING.md).
 
 ## Phần để sau
 

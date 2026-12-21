@@ -152,7 +152,7 @@ export function Shifts() {
         <Chips
           options={['Tổng quan', 'Mẫu tuần', 'Xin nghỉ']}
           value={mode}
-          set={(v:string) => {
+          set={(v: string) => {
             M(v)
             E(later(d.day, v === 'Mẫu tuần' ? 28 : 1))
             S(later(d.day, 1))
@@ -180,7 +180,13 @@ export function Shifts() {
           <Card>
             <T w={700}>BS. {byId(d.doctors, doc)?.name}</T>
             {range}
-            <Chips options={periods.map((name, i) => ({ name, id: periodsDB[i] }))} value={period} set={P} />
+            <View style={[row, { flexWrap: 'wrap', gap: 6 }]}>
+              {periods.map((name, i) => (
+                <Chip key={name} on={period === periodsDB[i]} onPress={() => P(periodsDB[i])}>
+                  {name}
+                </Chip>
+              ))}
+            </View>
             {mine.some((x) => x.doctor === doc) ? (
               <Muted>Bạn đang đợi giờ của bác sĩ này.</Muted>
             ) : free ? (

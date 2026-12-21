@@ -1,4 +1,4 @@
-# Medicare-UXUI · V3.0
+# Medicare-UXUI · V3.3
 
 **MediCare+** là app đặt lịch và quản lý buổi khám bằng React Native, Expo và TypeScript. Bệnh nhân, bác sĩ và quản trị viên đăng nhập riêng, dùng cùng cơ sở dữ liệu PostgreSQL. Giao diện tiếng Việt dựa trên ba bản xuất Figma của dự án.
 
@@ -11,6 +11,14 @@
 | ![Tiếp nhận](docs/v3/admin.png) | ![Phiếu chờ](docs/v3/patient.png) | ![Gọi lượt](docs/v3/doctor.png) |
 
 Ảnh chụp ứng dụng V3.0 trên web với dữ liệu thử. [Các màn Android V2](docs/android-v2) · [Đánh giá V2](docs/REVIEW-V2.md) · [Mô phỏng ban đầu của V3](docs/v3/index.html). Tải tệp HTML về máy để thử các kịch bản đề xuất. Mô phỏng độc lập với app và DB.
+
+## Từ sau khám đến lịch tiếp theo
+
+| Bác sĩ đối chiếu nguồn | Bệnh nhân theo dõi trong ngày | Bệnh nhân chọn giờ thay thế |
+|:---:|:---:|:---:|
+| ![Trích câu](docs/v3/citations.png) | ![Việc hôm nay](docs/v3/aftercare.png) | ![Chờ xếp lại](docs/v3/replacement.png) |
+
+[Quản lý duyệt nghỉ](docs/v3/leave.png) · [Mời nhận giờ trống](docs/v3/offer.png) · [Lịch sử kết quả](docs/v3/versions.png)
 
 ## Mở bản chạy thử
 
@@ -43,6 +51,15 @@ Mật khẩu khởi tạo cho dữ liệu mẫu là `Medicare2026!`. Ba nút tr�
 4. **Quản trị → Cài đặt → Cơ sở dữ liệu** xem rooms, slots, visit_queue, appointments và events. Dùng **Tải lại** trên bảng đang mở. Báo cáo 7/30/90 ngày có thời gian chờ và tỷ lệ vắng.
 
 Quầy tiếp nhận từ 30 phút trước hẹn trong cùng ngày. Chỉ bác sĩ được phân công có thể gọi khi tới giờ. Hàng chờ ưu tiên giờ hẹn, sau đó là thời điểm đến. Không đổi hoặc hủy khi đã tiếp nhận. Lễ tân có thể thu hồi lượt chưa gọi nếu nhập nhầm. Chỉ ghi vắng thủ công sau 15 phút với lý do, có thể tiếp nhận lại trong ngày. Trạng thái thanh toán được lưu riêng.
+
+## Thử các luồng V3.1 đến V3.3
+
+- **Phiếu khám và trợ lý** · Khi đang khám, nhập chẩn đoán và lời dặn mẫu. Chờ dòng **Đã lưu nháp lúc…**, mở lại từ **Hàng chờ hôm nay → Tiếp tục khám**. Thử **Trích từ hồ sơ trước**, chạm dòng MC để đọc đoạn gốc rồi chọn từng câu vào nháp. TextRank chạy trên server nội bộ, chỉ xét lý do của lịch này cùng tối đa ba lần trước của đúng người và bác sĩ. Kiểm tra lại trước khi ký.
+- **Tái khám và nhắc thuốc** · Thêm thuốc mẫu, chọn **Sau 7 ngày** hoặc nhập khoảng ngày dạng YYYY-MM-DD rồi hoàn tất. Tại **Bệnh nhân → Việc hôm nay**, chọn người khám, chọn một trong ba giờ được gợi ý hoặc mở **Đặt tái khám**. Hủy lịch mới để kiểm tra đề xuất còn hạn xuất hiện lại. **Nhắc theo đơn** cho phép tự đặt giờ và ngày, sửa trạng thái trong ngày và xem nhật ký. Nhắc thủ công cũ nằm riêng ở Hồ sơ. Lời nhắc hệ điều hành được đặt trên máy tạo nhắc nếu cấp quyền, nên dừng trên chính máy đó.
+- **Kết quả đến sau** · Chọn **Hẹn trả ngày mai** trước khi ký. Mở lại từ **Bác sĩ → Chờ trả kết quả**. Nhập nội dung, xem trước rồi duyệt. Bệnh nhân có thể mở từ thông báo và xem các phiên bản. Quản lý chỉ thấy số phiếu chờ và quá hạn.
+- **Đổi ca** · Vào **Bác sĩ → Ca làm và nghỉ phép → Xin nghỉ**, chọn ngày và giờ của một lịch đã đặt, chưa tiếp nhận. Vào **Quản trị → Điều phối lịch**, kiểm tra các lịch và phí, duyệt nghỉ rồi mở lịch cần xếp lại. Gửi tối đa ba giờ khác cùng bác sĩ. Bệnh nhân chọn giờ mới, từ chối hoặc yêu cầu gọi lại. Chọn giờ thành công giữ mã lịch và phí, chuyển về chờ duyệt. Không giữ riêng các giờ đề xuất này.
+- **Danh sách chờ** · Bệnh nhân chọn **Đợi giờ trống**, bác sĩ, ngày mai và buổi tối khi chưa có giờ. Bác sĩ mở thêm 18:00 ngày mai từ **Lịch làm việc** hoặc **Mẫu tuần**. Lời mời giữ chỗ riêng 5 phút, đến lượt tiếp theo khi bị bỏ qua hoặc hết hạn. Nhận giờ xong vẫn cần hoàn tất bước xác nhận đặt lịch. Mỗi tài khoản đợi cho bản thân, tối đa một yêu cầu hoạt động với mỗi bác sĩ. Tính năng này độc lập với số chờ tại phòng khám.
+- **Đối chiếu dữ liệu** · Super admin mở thêm được follow_ups, time_off, shift_templates, waitlist_entries và slot_offers. Quản lý xem số giờ đã lấp từ danh sách chờ và số đề xuất tái khám đã đặt trong báo cáo. Dữ liệu nháp, đơn và nhật ký không nằm trong trình duyệt bảng quản trị.
 
 ## Demo dữ liệu hai chiều
 
@@ -87,9 +104,11 @@ Trợ lý dùng TextRank để chọn tối đa ba câu có sẵn. Bác sĩ duy�
 
 ```bash
 npm test --prefix server
+npm run test:restart --prefix server
 npm test --prefix mobile
 npm run check --prefix mobile
 npm run export --prefix mobile
+npm run test:web --prefix server
 ```
 
 Bản SQLite cũ có thể chạy riêng bằng `npm ci --prefix demo`, `npm run build --prefix demo` và `python3 demo/server.py`. Cổng của bản cũ là 8765.

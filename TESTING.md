@@ -1,13 +1,21 @@
-# Kiểm thử MediCare+ V3.0
+# Kiểm thử MediCare+ V3.3 · 22/12/2026
 
 Đã kiểm tra bằng Node.js 24, PGlite, Chrome và máy ảo Android. Dùng dữ liệu giả. [Cách mở app và thử ba phiên](README.md#thử-trong-vài-phút).
 
 | Lệnh từ thư mục gốc | Kết quả |
 |---|---|
-| `npm test --prefix server` | 12/12 nhóm đạt. Gồm hai quầy cùng nhận một mã, hai bác sĩ cùng gọi vào một phòng, quyền lễ tân, ngày và giờ, bỏ lượt, gọi lại, ghi vắng, khôi phục và phát hành kết quả trong một giao dịch. |
-| `npm test --prefix mobile` | 7/7 nhóm đạt. Bao gồm giữ phiếu trên trang chủ khi qua giờ hẹn. |
+| `npm test --prefix server` | 16/16 nhóm đạt. Gồm hai quầy cùng nhận một mã, hai bác sĩ cùng gọi vào một phòng, quyền lễ tân, ngày và giờ, bỏ lượt, gọi lại, ghi vắng, khôi phục và phát hành kết quả trong một giao dịch. |
+| `npm test --prefix mobile` | 8/8 nhóm đạt. Bao gồm giữ phiếu trên trang chủ khi qua giờ hẹn. |
 | `npm run check --prefix mobile` và `npm run export --prefix mobile` | TypeScript và bản xuất Expo web đạt. |
+| `npm run test:restart --prefix server` | Ba lần mở API với PGlite tạm trên đĩa. Sau 6 phút trên đồng hồ thử, lời mời quá hạn chuyển tới người tiếp theo. Khôi phục được bản nháp, ký xong mở lại vẫn thấy kết quả và trạng thái hoàn tất. |
 | `npm run test:web --prefix server` | Mở ba phiên độc lập ở chiều rộng 360, 390, 430 px trên dữ liệu tạm. Dùng Chrome ở /usr/bin/google-chrome hoặc chỉ định CHROME_BIN. Cần xuất web trước khi chạy. |
+
+## Các luồng mới
+
+- Hai phiên đặt cùng đề xuất cho người thân chỉ giữ được một lịch. Hủy và đặt lại thành công. Nhật ký theo đơn kiểm tra quyền truy cập, trùng giờ và sửa trạng thái trong ngày.
+- Lịch nghỉ đã duyệt chặn tiếp nhận. Từ chối khi dữ liệu xem trước thay đổi. Giữ lịch gốc đến khi bệnh nhân chọn được giờ mới. Người ngoài danh sách chờ không thể lấy giờ được mời. Kiểm tra cả bỏ qua, nhận trễ và chuyển lời mời.
+- Hai máy lưu cùng phiên bản nháp trả về một lần lưu và một cảnh báo xung đột. Đối chiếu câu trích với người khám, bác sĩ, mã lịch và trường gốc. Phát hành lặp một phiên bản chỉ tạo một thông báo. Kiểm tra bệnh nhân khác, bác sĩ khác và quản trị không nhận nội dung.
+- Kịch bản web ba phiên còn kiểm tra tải lại nháp, đọc nguồn, phát hành hai phiên bản, đặt tái khám, sửa nhật ký, duyệt nghỉ, đề xuất đổi từ 08:00 sang 08:30, tạo ca tuần 18:00 và nhận giờ trống.
 
 ## Kiểm tra xuyên vai trò
 
@@ -15,7 +23,7 @@
 - Đo từ lúc nhấn trên màn bác sĩ đến khi bệnh nhân và quầy cùng hiện trạng thái mới. Trong lần đo tại máy phát triển, 20/20 lần gọi hoặc tạm bỏ lượt đạt dưới 2 giây. Đây là thử nghiệm cục bộ, chưa đo tải nhiều phòng. Khi ngắt mạng phiên bệnh nhân, gọi lượt rồi kết nối lại, phiếu hiển thị đúng lời mời. Sau khi bác sĩ hoàn tất, bệnh nhân xem được nội dung kết quả, quản trị chỉ thấy trạng thái.
 - Trên PGlite tạm lưu đĩa, dừng và mở lại server sau một ca. Đối chiếu cùng mã lịch ở appointments, visit_queue, events, kiểm tra kết quả theo vai trò. Lịch là completed và phiếu là done.
 - Khi thử nâng cấp, một lần mở cùng thư mục PGlite từ hai tiến trình gây lỗi checkpoint. Đã khôi phục bằng nhật ký WAL trên bản sao, kiểm tra 16 bảng trước và sau hai lần chạy migration, gỡ riêng lịch thử MC-100 và đối chiếu lại đủ bảy lịch cũ. Đã kiểm tra khóa loại trừ tiến trình thứ hai trên Linux. Không dùng hai tiến trình cùng một thư mục dữ liệu.
-- Android 3.0.0 ký nội bộ cho arm64-v8a và x86_64. [Màn tiếp nhận trên máy ảo API 36, cỡ chữ 130%](docs/v3/android-reception.png). Luồng ba phiên được kiểm tra trên web. Chưa thử điện thoại thật, iOS, PostgreSQL từ xa hay thông báo nền.
+- APK 3.3.0 ký nội bộ cho arm64-v8a và x86_64. Đã cài trên Android API 36 x86_64, đăng nhập bằng tài khoản bệnh nhân và kiểm tra **Việc hôm nay** cùng [Đợi giờ trống](docs/v3/android-wait.png) ở cỡ chữ 130%. [Màn tiếp nhận của bản 3.0.0](docs/v3/android-reception.png). Luồng ba phiên được kiểm tra trên web. Chưa thử điện thoại thật, iOS, PostgreSQL từ xa hay thông báo nền.
 
 ---
 

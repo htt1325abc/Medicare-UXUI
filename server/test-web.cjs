@@ -171,6 +171,12 @@ const shot = async (p, name) => {
     await click(p, 'Nhận giờ và xem phí')
     await click(p, 'Xác nhận đặt lịch')
     await see(p, 'Đã gửi yêu cầu đặt lịch')
+    await click(p, 'Về trang chủ')
+    await click(p, 'Tài khoản')
+    const version = require('../mobile/app.json').expo.version
+    await see(p, 'MediCare+ · Phiên bản ' + version)
+    await click(p, 'Giới thiệu ứng dụng')
+    await see(p, 'Phiên bản thử nghiệm ' + version)
     assert.deepEqual(errors, [])
     console.log(
       'Web sample, checkin, call, skip, requeue, reconnect, draft recovery, citations, results, reminders, follow-up, shift replacement, weekly shifts, waitlist passed',

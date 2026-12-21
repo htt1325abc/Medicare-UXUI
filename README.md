@@ -4,6 +4,8 @@
 
 [Xem kế hoạch một ngày](PLAN.md) · [Xem kết quả kiểm thử](TESTING.md) · [Xem schema PostgreSQL](server/schema.sql)
 
+**Đề xuất cho bản tiếp theo** · [Đánh giá và kế hoạch phát triển](docs/REVIEW-V2.md) · [Xem ba trang chủ đề xuất](docs/v2/overview.png). Sau khi tải repo, mở `docs/v2/index.html` trong trình duyệt để so sánh với bản Android hiện tại.
+
 | Bệnh nhân | Bác sĩ | Quản trị |
 |:---:|:---:|:---:|
 | ![Trang chủ bệnh nhân](docs/Patient.png) | ![Trang chủ bác sĩ](docs/Doctor.png) | ![Tổng quan quản trị](docs/Admin.png) |

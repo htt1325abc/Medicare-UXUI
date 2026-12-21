@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MediCare+ · So sánh giao diện</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:16px/1.55 system-ui,sans-serif;color:#102f3b;background:#edf4f3}
+main{margin:auto;max-width:1210px;padding:24px 30px 36px}header,nav,section,.pair,.filters{display:flex;align-items:center}
+header{justify-content:space-between;border-bottom:1px solid #c7dbd8;padding-bottom:17px}
+header b{font-weight:800;font-size:21px;letter-spacing:-1px}header b span{color:#00766d}
+header small,figcaption,.kicker{font-weight:700;font-size:12px;letter-spacing:1.4px;text-transform:uppercase;color:#416269}
+nav{gap:6px;margin:23px 0 20px;flex-wrap:wrap}
+button{color:inherit;background:none;border:1px solid transparent;font:600 15px system-ui;padding:12px 17px;border-radius:12px;min-height:46px;cursor:pointer}
+button:hover{background:#dcecea}button[aria-pressed=true]{background:#103d47;color:white}button:focus-visible{outline:3px solid #008777;outline-offset:3px}
+section{gap:clamp(20px,4vw,66px);align-items:flex-start}aside{width:32%;margin-top:clamp(30px,7vh,95px)}
+h1{font-size:clamp(26px,3vw,40px);letter-spacing:-1.4px;line-height:1.19;margin:12px 0 20px;max-width:410px;text-wrap:balance}
+p{color:#3e5960;margin:0 0 1rem}ul{padding-left:1.25rem;margin:22px 0 30px}li{padding-left:4px;margin-bottom:14px}li::marker{color:#00766d}
+.pair{gap:25px;flex:1;justify-content:center}figure{margin:0;flex:1;max-width:min(365px,38vh)}figcaption{text-align:center;margin:0 0 12px}
+img{border-radius:7%/3.24%;box-shadow:0 12px 28px #143e4210;display:block;width:100%}
+.kicker,figure:last-child figcaption{color:#00766d}footer{color:#50696e;font-size:14px;padding-top:24px;text-align:center}a{color:#00665e}
+.filters{gap:7px}.filters button{border:1px solid #b5cecb;font-size:14px;padding:8px 14px}
+[hidden]{display:none!important}
+@media(max-width:930px){main{padding:20px}section{flex-direction:column}aside{width:auto;margin:0}h1{max-width:none;margin:5px 0 10px}ul{margin:12px 0}.pair{width:100%}figure{max-width:360px}}
+@media(max-width:620px){main{padding:15px}header small{font-size:10px}nav{margin:14px 0;gap:0}nav button{font-size:14px;padding:10px}.pair{gap:10px}figcaption{font-size:10px}p,li{font-size:15px}li{margin-bottom:6px}h1{font-size:25px}}
+</style>
+<main>
+<header><b>MediCare<span>+</span></b><small>Đề xuất giao diện 02</small></header>
+<nav aria-label="Tác vụ">
+<button>Bệnh nhân</button><button>Bác sĩ</button><button>Quản trị</button><button>Chọn giờ khám</button>
+</nav>
+<section>
+<aside>
+<div aria-live="polite">
+<div class="kicker" id="k"></div><h1></h1><p id="why"></p><ul></ul>
+</div>
+<div class="filters" id="variants"><button>Đã có lịch</button><button>Chưa có lịch</button></div>
+<div class="filters" id="size"><button>So sánh</button><button>Chỉ xem đề xuất</button></div>
+</aside>
+<div class="pair">
+<figure id="old"><figcaption>Android hiện tại</figcaption><img alt=""></figure>
+<figure><figcaption id="newCap">Bố cục đề xuất</figcaption><img id="proposed" alt=""></figure>
+</div>
+</section>
+<footer>Ảnh đề xuất dùng dữ liệu minh họa. Các nút trong hình chưa liên kết với ứng dụng. <a href="overview.png">Xem chung ba vai trò</a></footer>
+</main>
+<script>
+const cases=[
+['Patient','patient','Lần khám sắp tới','Mở app là thấy giờ hẹn','Lịch đã xác nhận đang nằm dưới ảnh quảng bá, ô tìm kiếm và bốn lối tắt.',['Gom giờ, ngày, bác sĩ và cơ sở vào phiếu hẹn có nút chỉ đường.','Giữ một nút đặt lịch. Đưa kết quả và nhắc thuốc ra ngoài để dễ tìm.']],
+['Doctor','doctor','Ca làm việc','Ca nào cần mở hồ sơ?','Màn cũ có thể đưa yêu cầu chưa duyệt lên vị trí ca tiếp theo. Một lịch có thể lặp lại ở nhiều mục.',['Dành trục thời gian cho các ca đã xác nhận và đã khám.','Tách hàng đợi duyệt. Chạm một lần để xem hồ sơ của ca tiếp theo.']],
+['Admin','admin','Điều phối','Việc cần xử lý nằm trên biểu đồ','Ba trong bốn lối tắt đang lặp lại thanh điều hướng. Danh sách việc cần làm nằm dưới biểu đồ.',['Duyệt lịch, thu phí và phản hồi đều có số lượng và lối vào đúng bộ lọc.','Tách số lượt hẹn khỏi số tiền. Chỉ hiện bác sĩ trực khi có dữ liệu ca làm.']],
+['','booking','Đặt lịch · Bước đầu','Chọn giờ và thấy ngay tổng phí','Hiện tại giờ đã kín bị thay bằng chữ “Đã đặt”. Quay lại từ màn xác nhận có thể làm mất nội dung vừa nhập.',['Giữ nhãn giờ cho mọi ô. Ô đã chọn có dấu kiểm, ô hết chỗ bị gạch ngang.','Cố định ngày, giờ và phí phía trên nút xem lại. Khôi phục lý do khám khi quay lại.']],
+['','first','Lần đầu sử dụng','Tìm được giờ trước khi mở hồ sơ','Khi chưa có lịch, ưu tiên tìm kiếm và các giờ trống sớm nhất.',['Hiện khoa, bác sĩ, giá và các giờ còn trống trên cùng một hàng thông tin.','Chọn một giờ để đi thẳng đến màn chọn lịch với giờ đó đã được đánh dấu.']]
+]
+const $=s=>document.querySelector(s)
+let page=0,solo=false
+function group(s,fn){const all=Array.from(document.querySelectorAll(s+' button'));all.forEach((b,i)=>b.onclick=()=>fn(i));return i=>all.forEach((b,n)=>b.setAttribute('aria-pressed',n===i))}
+const tab=group('nav',i=>{page=i;draw()}), variant=group('#variants',i=>{page=i?4:0;draw()}), mode=group('#size',i=>{solo=!!i;draw()})
+function draw(){
+ const [old,img,k,title,why,items]=cases[page]
+ tab(page===4?0:page);variant(page===4?1:0);mode(+solo)
+ $('#variants').hidden=page!==0&&page!==4
+ $('#size').hidden=!old
+ $('#size').style.marginTop=page===0?'12px':'0'
+ $('#k').textContent=k;$('h1').textContent=title;$('#why').textContent=why
+ $('ul').replaceChildren(...items.map(x=>{const li=document.createElement('li');li.textContent=x;return li}))
+ $('#old').hidden=!old||solo
+ if(old){$('#old img').src='../'+old+'.png';$('#old img').alt=k+' trên bản Android'}
+ $('#proposed').src=img+'.png';$('#proposed').alt=title
+}
+draw()
+</script>
+</html>

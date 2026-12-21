@@ -3,14 +3,17 @@ type Time = { day: string; clock: string }
 type Item = Record<string, any>
 export const atOrAfter = (a: Item, t: Time) => a.day + a.hour >= t.day + t.clock
 export const canComplete = (a: Item, t: Time) =>
-  a.status === 'confirmed' && a.day + a.hour <= t.day + t.clock
+  a.queue_state === 'in_progress' && a.status === 'confirmed' && a.day + a.hour <= t.day + t.clock
 export const byTime = (a: Item, b: Item) => (a.day + a.hour).localeCompare(b.day + b.hour)
 export const upcoming = (a: Item, t: Time) =>
-  ['confirmed', 'pending', 'held'].includes(a.status) && atOrAfter(a, t)
+  !queueActive(a) &&
+  a.queue_state !== 'no_show' &&
+  ['confirmed', 'pending', 'held'].includes(a.status) &&
+  atOrAfter(a, t)
 export const nextVisit = (items: Item[], t: Time) =>
-  items.filter((a) => a.status === 'confirmed' && atOrAfter(a, t)).sort(byTime)[0]
+  items.filter((a) => a.status === 'confirmed' && upcoming(a, t)).sort(byTime)[0]
 export const collectible = (a: Item) =>
-  a.payment === 'unpaid' && ['confirmed', 'completed'].includes(a.status)
+  a.queue_state !== 'no_show' && a.payment === 'unpaid' && ['confirmed', 'completed'].includes(a.status)
 export const opening = (s: Item, t: Time) => s.enabled && !s.taken && s.day + s.hour > t.day + t.clock
 export const shiftDay = (day: string, n: number) =>
   new Date(Date.parse(day) + n * 86400000).toISOString().slice(0, 10)
@@ -34,4 +37,22 @@ export function chartSeries(items: Item[], today: string, days: number, paidOnly
 export const periods = ['Buổi sáng', 'Buổi chiều', 'Buổi tối']
 export function periodFor(hour = '00:00') {
   return hour < '12:00' ? 0 : hour < '18:00' ? 1 : 2
+}
+
+const minute = (v: string) => Number(v.slice(0, 2)) * 60 + Number(v.slice(3))
+export const arrivalDelta = (a: Item, t: Time) => minute(t.clock) - minute(a.hour)
+export const queueActive = (a: Item) =>
+  ['waiting', 'called', 'in_progress', 'skipped'].includes(a.queue_state)
+export const currentTicket = (visits: Item[], t: Time) =>
+  visits
+    .filter(
+      (a) =>
+        a.status === 'confirmed' &&
+        (['called', 'in_progress'].includes(a.queue_state) ||
+          (a.day === t.day && (queueActive(a) || arrivalDelta(a, t) >= -30))),
+    )
+    .sort((a, b) => ticketPriority(a) - ticketPriority(b) || byTime(a, b))[0]
+function ticketPriority(a: Item) {
+  const rank = ['called', 'in_progress', 'waiting', 'skipped'].indexOf(a.queue_state)
+  return rank >= 0 ? rank : a.queue_state === 'no_show' ? 6 : 5
 }

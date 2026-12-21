@@ -1,0 +1,104 @@
+const { chromium } = require('playwright-core')
+const { spawn } = require('node:child_process')
+const { once } = require('node:events')
+const assert = require('node:assert/strict')
+// Run an isolated, in-memory clinic at a predictable local appointment time.
+const fixture = `
+  import {mock} from 'node:test'
+  mock.timers.enable({apis:['Date'],now:Date.parse('2026-12-21T11:17:00+07:00')})
+  await import('./api.mjs')
+`
+const server = spawn(process.execPath, ['--input-type=module', '-e', fixture], {
+  cwd: __dirname,
+  env: { ...process.env, HOST: '127.0.0.1', PORT: '0', MED_DB: 'memory://', DATABASE_URL: '' },
+  stdio: ['ignore', 'pipe', 'inherit'],
+})
+const find = (p, label) => p.getByText(label, { exact: true }).first()
+const click = (p, label) => find(p, label).click()
+const see = (p, label) => find(p, label).waitFor()
+const shot = async (p, name) => {
+  if (process.env.SCREENSHOTS)
+    await p.screenshot({ path: require('node:path').join(process.env.SCREENSHOTS, name + '.png') })
+}
+;(async () => {
+  const [ready] = await Promise.race([
+    once(server.stdout, 'data'),
+    once(server, 'exit').then(() => {
+      throw Error('Clinic stopped')
+    }),
+  ])
+  const base = 'http://127.0.0.1:' + String(ready).match(/port: (\d+)/)[1]
+  const b = await chromium.launch({ executablePath: process.env.CHROME_BIN || '/usr/bin/google-chrome' })
+  const pages = [],
+    errors = []
+  try {
+    async function session(width, role) {
+      const page = await b.newPage({ viewport: { width, height: 855 } })
+      pages.push(page)
+      page.setDefaultTimeout(15000)
+      page.on('pageerror', (e) => errors.push(e.message))
+      await page.goto(base)
+      for (const label of ['Đăng nhập', 'Dùng thử theo vai trò', role]) await click(page, label)
+      return page
+    }
+    const [p, d, a] = await Promise.all([
+      session(390, 'Bệnh nhân'),
+      session(360, 'Bác sĩ'),
+      session(430, 'Quản trị'),
+    ])
+    await click(d, 'Hàng chờ hôm nay')
+    await click(a, 'Tiếp nhận hôm nay')
+    await click(a, 'Tạo hoặc mở lịch mẫu giờ này')
+    await see(p, 'Đưa mã lịch tại quầy')
+    await shot(a, 'admin')
+    await click(a, 'Xác nhận đã đến')
+    await Promise.all([see(d, 'Gọi A-001'), see(p, 'Bạn đang đầu hàng chờ')])
+    await shot(p, 'patient')
+    await shot(d, 'doctor')
+    const elapsed = []
+    for (let i = 0; i < 10; i++) {
+      const start = Date.now()
+      await click(d, 'Gọi A-001')
+      await Promise.all([see(p, 'Mời vào phòng A'), a.getByText('Đã gọi', { exact: true }).nth(1).waitFor()])
+      elapsed.push(Date.now() - start)
+      const skip = Date.now()
+      await click(d, 'Tạm bỏ lượt')
+      await Promise.all([see(p, 'Tạm bỏ lượt'), see(a, 'Tạm bỏ lượt')])
+      elapsed.push(Date.now() - skip)
+      await click(d, 'Đưa lại vào hàng')
+      await Promise.all([see(p, 'Bạn đang đầu hàng chờ'), see(d, 'Gọi A-001')])
+    }
+    console.log('20 queue transitions, milliseconds', elapsed)
+    assert.ok(elapsed.filter((n) => n <= 2000).length >= 19)
+    await p.context().setOffline(true)
+    await click(d, 'Gọi A-001')
+    await see(d, 'Bắt đầu khám')
+    await p.context().setOffline(false)
+    await see(p, 'Mời vào phòng A')
+    await click(d, 'Bắt đầu khám')
+    await see(p, 'Đang khám')
+    await d.getByLabel('Chẩn đoán', { exact: true }).fill('Kết quả mẫu V3')
+    await d.getByLabel('Kết luận và hướng dẫn', { exact: true }).fill('Kết thúc ca mẫu')
+    await click(d, 'Ký xác nhận và hoàn tất khám')
+    await see(p, /Kết quả · /)
+    await click(p, /Kết quả · /)
+    await see(p, 'Kết quả mẫu V3')
+    await a.getByText('Đã khám', { exact: true }).nth(1).waitFor()
+    assert.equal(await a.getByText('Kết quả mẫu V3').count(), 0)
+    assert.deepEqual(errors, [])
+    console.log('Web sample, checkin, call, skip, requeue, reconnect, exam, result passed')
+  } catch (e) {
+    for (const p of pages) console.log((await p.locator('body').innerText()).slice(0, 670))
+    console.log(errors)
+    throw e
+  } finally {
+    await b.close()
+  }
+})()
+  .catch((e) => {
+    console.error(e)
+    process.exitCode = 1
+  })
+  .finally(() => {
+    server.kill('SIGTERM')
+  })

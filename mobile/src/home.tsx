@@ -1,3 +1,5 @@
+import { QueueTicket } from './queue'
+import { currentTicket } from './schedule'
 import { periods, periodFor } from './schedule'
 import React, { useState } from 'react'
 import { View, useWindowDimensions, ScrollView } from 'react-native'
@@ -28,6 +30,7 @@ import {
   Flower2,
   ChevronLeft,
   ChevronDown,
+  UserCheck,
 } from 'lucide-react-native'
 import {
   useApp,
@@ -231,7 +234,8 @@ function PatientHome() {
   const { data: d, go, tab } = useApp()
   const confirmed = nextVisit(d.appointments, d)
   const pending = d.appointments.filter((a) => a.status === 'pending' && atOrAfter(a, d)).sort(byTime)
-  const visit = confirmed || pending[0],
+  const ticket = currentTicket(d.appointments, d)
+  const visit = ticket || confirmed || pending[0],
     free = options(d)
   const doctors = d.doctors
     .filter((x) => free.has(x.id))
@@ -275,7 +279,7 @@ function PatientHome() {
       </View>
       {visit && (
         <>
-          <Ticket visit={visit} />
+          {ticket ? <QueueTicket compact a={ticket} /> : <Ticket visit={visit} />}
           {confirmed && pending.length > 0 && (
             <Link onPress={() => tab('visits', { filter: 'pending' })}>
               {pending.length} yêu cầu chờ xác nhận →
@@ -306,7 +310,7 @@ function PatientHome() {
         </Muted>
       </Hit>
       {visit && shortcuts}
-      {!visit && last && (
+      {last && (!visit || last.day === d.day) && (
         <Menu
           icon={FileCheck2}
           title={'Kết quả · ' + last.patient_name}
@@ -337,10 +341,7 @@ function PatientHome() {
       {doctors.slice(0, 3).map((x) => {
         const hours = free.get(x.id)!
         return (
-          <View
-            key={x.id}
-            style={{ gap: 12, borderBottomWidth: 1, borderColor: c.line, paddingBottom: 14 }}
-          >
+          <View key={x.id} style={{ gap: 12, borderBottomWidth: 1, borderColor: c.line, paddingBottom: 14 }}>
             <Hit onPress={() => go('doctor', { id: x.id })} style={row}>
               <Avatar name={x.name} size={48} photo={x.photo} />
               <View style={flex}>
@@ -388,11 +389,7 @@ function StaffHeader({ admin = false, day = '' }) {
       <Hit onPress={() => tab('account')} style={[flex, { gap: 5 }]}>
         <Label>{admin ? 'BỆNH VIỆN ĐÀ NẴNG' : ('BS. ' + d.me.name).toLocaleUpperCase('vi')}</Label>
         <T s={25} w={700} style={titleStyle}>
-          {admin
-            ? 'Tổng quan'
-            : day === d.day
-              ? 'Lịch khám hôm nay'
-              : 'Lịch khám ' + date(day).slice(0, 5)}
+          {admin ? 'Tổng quan' : day === d.day ? 'Lịch khám hôm nay' : 'Lịch khám ' + date(day).slice(0, 5)}
         </T>
       </Hit>
       <BellBtn />
@@ -500,6 +497,7 @@ function DoctorHome() {
   const pending = d.appointments.filter((a) => a.status === 'pending')
   const agenda = d.appointments.filter((a) => ['confirmed', 'completed'].includes(a.status)).sort(byTime)
   const list = agenda.filter((a) => a.day === day)
+  const queueToday = d.queue.filter((x) => ['waiting', 'called', 'in_progress', 'skipped'].includes(x.state))
   const next = nextVisit(agenda, d)
   const showNext = next && next.day !== day
   return (
@@ -526,6 +524,12 @@ function DoctorHome() {
         </T>
         <ChevronRight color={c.orange} size={18} />
       </Hit>
+      <Menu
+        icon={UserCheck}
+        title="Hàng chờ hôm nay"
+        sub={queueToday.length ? queueToday.length + ' lượt tại phòng khám' : 'Chưa có người nhận số'}
+        onPress={() => go('queue')}
+      />
       {showNext && (
         <Menu
           icon={CalendarDays}
@@ -571,9 +575,7 @@ function DoctorHome() {
                     <View style={[flex, { width: 1, backgroundColor: c.line }]} />
                   </View>
                   {highlight ? (
-                    <View
-                      style={[flex, { backgroundColor: c.light, borderRadius: 18, padding: 15, gap: 6 }]}
-                    >
+                    <View style={[flex, { backgroundColor: c.light, borderRadius: 18, padding: 15, gap: 6 }]}>
                       <Label>TIẾP THEO</Label>
                       <T w={700} s={17}>
                         {a.patient_name}
@@ -586,9 +588,11 @@ function DoctorHome() {
                       <View style={flex}>
                         <T w={600}>{a.patient_name}</T>
                         <Muted lines={2}>
-                          {a.status === 'confirmed' && !atOrAfter(a, d)
-                            ? 'Đã qua giờ · Cần xử lý'
-                            : status[a.status]}
+                          {a.queue_state && a.status === 'confirmed'
+                            ? status[a.queue_state]
+                            : a.status === 'confirmed' && !atOrAfter(a, d)
+                              ? 'Đã qua giờ · Cần xử lý'
+                              : status[a.status]}
                           {a.symptoms ? ' · ' + a.symptoms : ''}
                         </Muted>
                       </View>
@@ -620,6 +624,7 @@ function AdminHome() {
     d.slots.filter((s) => s.day === day && s.enabled && byId(d.doctors, s.doctor)).map((s) => s.doctor),
   )
   const pending = d.appointments.filter((a) => a.status === 'pending')
+  const queueToday = d.queue.filter((x) => ['waiting', 'called', 'in_progress', 'skipped'].includes(x.state))
   const showPending = () => tab('visits', { filter: 'pending' })
   const stats: [number, string, () => void][] = [
     [bookings.length, 'Lịch trong ngày', () => tab('visits', { day, filter: 'active' })],
@@ -632,6 +637,7 @@ function AdminHome() {
   ]
   const queue: [string, any, number, () => void][] = [
     ['Duyệt lịch hẹn', CalendarCheck2, pending.length, showPending],
+    ['Tiếp nhận hôm nay', UserCheck, queueToday.length, () => go('queue')],
   ]
   if (permitted)
     queue.push(
@@ -733,13 +739,7 @@ function AdminHome() {
 }
 export function Home() {
   const { data: d } = useApp()
-  return d.me.role === 'patient' ? (
-    <PatientHome />
-  ) : d.me.role === 'doctor' ? (
-    <DoctorHome />
-  ) : (
-    <AdminHome />
-  )
+  return d.me.role === 'patient' ? <PatientHome /> : d.me.role === 'doctor' ? <DoctorHome /> : <AdminHome />
 }
 export function Chart({
   days = 7,

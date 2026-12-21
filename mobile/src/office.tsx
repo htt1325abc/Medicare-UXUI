@@ -75,7 +75,7 @@ function TableBrowser() {
         PostgreSQL
       </T>
       <Chips
-        options={['slots', 'appointments', 'doctors', 'specialties', 'events']}
+        options={['slots', 'appointments', 'visit_queue', 'rooms', 'doctors', 'specialties', 'events']}
         value={table}
         set={Tb}
       />
@@ -319,9 +319,7 @@ export function Office() {
           ))}
         </Card>
         <Chips options={['Tất cả', 'Cần thu', ...Object.values(payments)]} value={filter} set={L} />
-        {filter === 'Cần thu' && !bills.some(collectible) && (
-          <Empty>Đã xử lý hết các khoản cần thu.</Empty>
-        )}
+        {filter === 'Cần thu' && !bills.some(collectible) && <Empty>Đã xử lý hết các khoản cần thu.</Empty>}
         {bills
           .filter((x) =>
             filter === 'Cần thu' ? collectible(x) : filter === 'Tất cả' || payments[x.payment] === filter,
@@ -333,7 +331,7 @@ export function Office() {
               </Link>
               <Tag value={x.status} />
               <KV k={payments[x.payment]} v={cash(x.fee)} />
-              {x.payment === 'unpaid' && ['confirmed', 'completed'].includes(x.status) && (
+              {collectible(x) && (
                 <Btn small onPress={() => run('collect', { id: x.id }, 'Đã ghi nhận khoản thu mẫu')}>
                   Ghi nhận thu tại quầy
                 </Btn>
@@ -352,6 +350,15 @@ export function Office() {
       (x) => x.day >= later(d.day, 1 - days) && x.day <= d.day && x.payment === 'paid',
     )
     const total = paid.reduce((sum, x) => sum + x.fee, 0)
+    const start = later(d.day, 1 - days)
+    const summary = (d.queueStats || []).filter((x) => x.visit_day >= start)
+    const count = summary.reduce((n, x) => n + x.started, 0)
+    const absent = summary.reduce((n, x) => n + x.absent, 0)
+    const due = d.appointments.filter(
+      (a) =>
+        ['completed', 'confirmed'].includes(a.status) && a.day >= start && a.day + a.hour <= d.day + d.clock,
+    ).length
+    const wait = summary.reduce((n, x) => n + x.seconds, 0)
     async function report(type: string) {
       try {
         if (type === 'xls') {
@@ -371,9 +378,7 @@ export function Office() {
             '</p><h2>' +
             cash(total) +
             '</h2>' +
-            paid
-              .map((x) => '<p>MC-' + x.id + ' · ' + date(x.day) + ' · ' + cash(x.fee) + '</p>')
-              .join('') +
+            paid.map((x) => '<p>MC-' + x.id + ' · ' + date(x.day) + ' · ' + cash(x.fee) + '</p>').join('') +
             '</body></html>'
           if (Platform.OS === 'web') await Print.printAsync({ html })
           else {
@@ -404,6 +409,28 @@ export function Office() {
           <Muted>{paid.length} giao dịch</Muted>
         </Card>
         <Chart days={days} paidOnly />
+        <Section>Hiệu quả tiếp nhận</Section>
+        <Card>
+          <Muted>
+            {date(start)} – {date(d.day)} · Đến {d.clock}
+          </Muted>
+          <KV
+            k="Chờ trung bình"
+            v={count ? Math.round(wait / 60 / count) + ' phút · ' + count + ' lượt' : 'Chưa có lượt khám'}
+          />
+          <KV
+            k="Tỷ lệ vắng"
+            v={
+              due
+                ? absent + ' / ' + due + ' · ' + Math.round((100 * absent) / due) + '%'
+                : 'Chưa có lịch đến hạn'
+            }
+          />
+          <Muted>
+            Thời gian chờ tính từ khi đến quầy tới lúc bắt đầu khám. Tỷ lệ vắng tính trên lịch đã xác nhận đến
+            hạn hoặc đã khám.
+          </Muted>
+        </Card>
         <Section>Doanh thu theo chuyên khoa</Section>
         <Card>
           {d.specialties.map((x) => (
@@ -530,9 +557,7 @@ export function Office() {
           </Muted>
           <Btn
             onPress={async () => {
-              if (
-                await run('staff', { id: selected, name, email, password: pass, level }, 'Đã lưu quyền')
-              ) {
+              if (await run('staff', { id: selected, name, email, password: pass, level }, 'Đã lưu quyền')) {
                 I(0)
                 N('')
                 E('')

@@ -1,13 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react'
-import {
-  View,
-  BackHandler,
-  ActivityIndicator,
-  Platform,
-  AppState,
-  Animated,
-  StatusBar,
-} from 'react-native'
+import { View, BackHandler, ActivityIndicator, Platform, AppState, Animated, StatusBar } from 'react-native'
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
 import { useFonts } from 'expo-font'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -30,6 +22,7 @@ import { Visits } from '../src/visits'
 import { Clinic } from '../src/clinic'
 import { Care } from '../src/care'
 import { Office } from '../src/office'
+import { Queue } from '../src/queue'
 import { Account } from '../src/account'
 const client = new QueryClient()
 const fonts = {
@@ -83,6 +76,7 @@ function Route({ s }: { s: string }) {
     return <Visits />
   if (['patients', 'patient', 'exam', 'drugs', 'consult', 'chat', 'ai', 'video'].includes(s))
     return <Clinic />
+  if (s === 'queue') return <Queue />
   if (
     [
       'health',

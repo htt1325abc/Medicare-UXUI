@@ -1,7 +1,7 @@
 import express from 'express'
 import { createServer } from 'node:http'
 import { WebSocketServer } from 'ws'
-import { setup, transaction, one } from './db.mjs'
+import { setup, transaction, one, db } from './db.mjs'
 import { service, identify } from './service.mjs'
 import { fileURLToPath } from 'node:url'
 await setup()
@@ -79,3 +79,14 @@ app.get('/', (req, res) => res.sendFile(dist + '/index.html'))
 server.listen(Number(process.env.PORT || 4310), process.env.HOST || '127.0.0.1', () =>
   console.log('MediCare+ ready', server.address()),
 )
+
+async function shutdown() {
+  for (const socket of ws.clients) socket.terminate()
+  server.close(async () => {
+    await transaction(async () => {})
+    if (db.close) await db.close()
+    else await db.end()
+  })
+}
+process.once('SIGINT', shutdown)
+process.once('SIGTERM', shutdown)

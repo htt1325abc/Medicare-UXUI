@@ -1,3 +1,24 @@
+# Kiểm thử MediCare+ V3.0
+
+Đã kiểm tra bằng Node.js 24, PGlite, Chrome và máy ảo Android. Dùng dữ liệu giả. [Cách mở app và thử ba phiên](README.md#thử-trong-vài-phút).
+
+| Lệnh từ thư mục gốc | Kết quả |
+|---|---|
+| `npm test --prefix server` | 12/12 nhóm đạt. Gồm hai quầy cùng nhận một mã, hai bác sĩ cùng gọi vào một phòng, quyền lễ tân, ngày và giờ, bỏ lượt, gọi lại, ghi vắng, khôi phục và phát hành kết quả trong một giao dịch. |
+| `npm test --prefix mobile` | 7/7 nhóm đạt. Bao gồm giữ phiếu trên trang chủ khi qua giờ hẹn. |
+| `npm run check --prefix mobile` và `npm run export --prefix mobile` | TypeScript và bản xuất Expo web đạt. |
+| `npm run test:web --prefix server` | Mở ba phiên độc lập ở chiều rộng 360, 390, 430 px trên dữ liệu tạm. Dùng Chrome ở /usr/bin/google-chrome hoặc chỉ định CHROME_BIN. Cần xuất web trước khi chạy. |
+
+## Kiểm tra xuyên vai trò
+
+- Quản trị tạo một lịch thử, bệnh nhân thấy mã MC-6. Sau khi quầy tiếp nhận, [bệnh nhân](docs/v3/patient.png) và [bác sĩ](docs/v3/doctor.png) thấy cùng số A-001. [Quầy](docs/v3/admin.png) chỉ có thông tin vận hành.
+- Đo từ lúc nhấn trên màn bác sĩ đến khi bệnh nhân và quầy cùng hiện trạng thái mới. Trong lần đo tại máy phát triển, 20/20 lần gọi hoặc tạm bỏ lượt đạt dưới 2 giây. Đây là thử nghiệm cục bộ, chưa đo tải nhiều phòng. Khi ngắt mạng phiên bệnh nhân, gọi lượt rồi kết nối lại, phiếu hiển thị đúng lời mời. Sau khi bác sĩ hoàn tất, bệnh nhân xem được nội dung kết quả, quản trị chỉ thấy trạng thái.
+- Trên PGlite tạm lưu đĩa, dừng và mở lại server sau một ca. Đối chiếu cùng mã lịch ở appointments, visit_queue, events, kiểm tra kết quả theo vai trò. Lịch là completed và phiếu là done.
+- Khi thử nâng cấp, một lần mở cùng thư mục PGlite từ hai tiến trình gây lỗi checkpoint. Đã khôi phục bằng nhật ký WAL trên bản sao, kiểm tra 16 bảng trước và sau hai lần chạy migration, gỡ riêng lịch thử MC-100 và đối chiếu lại đủ bảy lịch cũ. Đã kiểm tra khóa loại trừ tiến trình thứ hai trên Linux. Không dùng hai tiến trình cùng một thư mục dữ liệu.
+- Android 3.0.0 ký nội bộ cho arm64-v8a và x86_64. [Màn tiếp nhận trên máy ảo API 36, cỡ chữ 130%](docs/v3/android-reception.png). Luồng ba phiên được kiểm tra trên web. Chưa thử điện thoại thật, iOS, PostgreSQL từ xa hay thông báo nền.
+
+---
+
 # Kiểm thử MediCare+ V2 · 21/12/2026
 
 Đã chạy với Node.js 24, dữ liệu mẫu và PGlite. [Hướng dẫn thử ba vai trò](README.md#demo-dữ-liệu-hai-chiều) · Ảnh Android [Bệnh nhân](docs/android-v2/Patient.png), [Bác sĩ](docs/android-v2/Doctor.png), [Quản trị](docs/android-v2/Admin.png).

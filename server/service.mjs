@@ -1,4 +1,5 @@
-import { rows, one, digest, verify, today, clock, schedule } from './db.mjs'
+import { changeQueue, readQueue } from './queue.mjs'
+import { rows, one, digest, verify, today, clock, schedule, ensureRooms } from './db.mjs'
 import { randomBytes, randomInt, createHash } from 'node:crypto'
 export const check = (ok, message = 'Bạn không có quyền thực hiện thao tác này.', code = 403) => {
   if (!ok) throw Object.assign(new Error(message), { status: code })
@@ -19,17 +20,11 @@ const resets = new Map()
 const level = (u) => u.info.level
 const isSuper = (u) => u.role === 'admin' && level(u) === 'Super admin'
 const notify = (owner, title, body, id = null) =>
-  rows(
-    'insert into notifications(owner,title,body,appointment) values($1,$2,$3,$4)',
-    owner,
-    title,
-    body,
-    id,
-  )
+  rows('insert into notifications(owner,title,body,appointment) values($1,$2,$3,$4)', owner, title, body, id)
 const event = (id, u, action) =>
   rows('insert into events(appointment,actor,action) values($1,$2,$3)', id, u.id, action)
-const appSQL = `select a.*,s.doctor,s.hour,s.day,coalesce(f.content->>'name',p.name) as patient_name,d.name as doctor_name
- from appointments a join slots s on a.slot=s.id join accounts p on p.id=a.patient join accounts d on d.id=s.doctor left join personal f on f.id=a.family_id and f.owner=a.patient`
+const appSQL = `select a.*,s.doctor,s.hour,s.day,s.room_id,q.state as queue_state,q.version as queue_version,coalesce(f.content->>'name',p.name) as patient_name,d.name as doctor_name
+ from appointments a join slots s on a.slot=s.id join accounts p on p.id=a.patient join accounts d on d.id=s.doctor left join personal f on f.id=a.family_id and f.owner=a.patient left join visit_queue q on q.appointment=a.id`
 const appointment = (id) => one(appSQL + ' where a.id=$1 for update of a', id)
 const allowPatient = async (u, id) =>
   u.role === 'doctor' &&
@@ -93,6 +88,7 @@ async function snapshot(u) {
     today(),
     ...(doctor ? [u.id] : []),
   )
+  const queue = await readQueue(u, appointments)
   const messages = admin
     ? []
     : await rows(
@@ -110,8 +106,21 @@ async function snapshot(u) {
     day: today(),
     clock: clock(),
     demo,
+    localSamples: isSuper(u) && demo && !process.env.DATABASE_URL,
     doctors,
     slots,
+    rooms: await rows('select * from rooms where active order by id'),
+    queue,
+    queueStats:
+      admin && price(u)
+        ? await rows(
+            `select visit_day, count(*) filter(where state='no_show')::int as absent,
+      count(started)::int as started,coalesce(sum(extract(epoch from started-arrived)) filter(where started is not null),0)::int as seconds
+      from visit_queue where visit_day between $1 and $2 group by visit_day`,
+            today(-89),
+            today(),
+          )
+        : [],
     appointments,
     patients,
     contacts,
@@ -254,6 +263,53 @@ export async function service(op, b = {}, token = '') {
     manager = admin && price(u)
   const id = Number(b.id) || 0
   if (op === 'data') return snapshot(u)
+  if (op === 'sampleVisit') {
+    check(isSuper(u) && demo && !process.env.DATABASE_URL)
+    const current = clock()
+    const hour = current.slice(0, 3) + (current.slice(3) >= '30' ? '30' : '00')
+    const patientAccount = await one(
+      "select id from accounts where role='patient' and active and email='patient@medicare.test'",
+    )
+    const doc = await one(
+      "select d.id,d.fee from doctors d join accounts a on a.id=d.id where a.active and a.email='doctor@medicare.test'",
+    )
+    check(patientAccount && doc, 'Không tìm thấy tài khoản mẫu.', 409)
+    const slot = await one(
+      `insert into slots(doctor,day,hour) values($1,$2,$3)
+       on conflict(doctor,day,hour) do update set enabled=slots.enabled returning *`,
+      doc.id,
+      today(),
+      hour,
+    )
+    check(slot.enabled, 'Giờ này đã khóa.', 409)
+    const existing = await one(
+      "select id,patient,status from appointments where slot=$1 and status in ('pending','confirmed','held','completed')",
+      slot.id,
+    )
+    if (existing) {
+      check(
+        existing.patient === patientAccount.id && existing.status === 'confirmed',
+        'Giờ mẫu đã được sử dụng. Thử lại ở nửa giờ sau.',
+        409,
+      )
+      return { id: existing.id }
+    }
+    await validatePatient(patientAccount.id, slot)
+    const a = await one(
+      "insert into appointments(slot,patient,booked_by,status,fee,symptoms) values($1,$2,$3,'confirmed',$4,'Lượt thử tại phòng khám') returning id",
+      slot.id,
+      patientAccount.id,
+      u.id,
+      doc.fee,
+    )
+    await event(a.id, u, 'sampleVisit')
+    return a
+  }
+  if (op === 'checkin' || op === 'queueAction') {
+    const a = await appointment(id)
+    check(a)
+    return changeQueue(u, a, op === 'checkin' ? { ...b, action: 'checkin' } : b, notify)
+  }
   if (op === 'logout') {
     await rows('delete from sessions where token=$1', hash(token))
     return {}
@@ -287,10 +343,7 @@ export async function service(op, b = {}, token = '') {
   if (op === 'quote') {
     const a = await appointment(id)
     check(a && a.booked_by === u.id && a.status === 'held')
-    const promo = await one(
-      'select percent from promos where active and code=$1',
-      need(b.code).toUpperCase(),
-    )
+    const promo = await one('select percent from promos where active and code=$1', need(b.code).toUpperCase())
     check(promo, 'Mã không hợp lệ.', 400)
     return { fee: Math.round((a.fee * (100 - promo.percent)) / 100), code: str(b.code).toUpperCase() }
   }
@@ -344,6 +397,8 @@ export async function service(op, b = {}, token = '') {
     const mine = patient && a.patient === u.id,
       assigned = doctor && a.doctor === u.id
     const conflict = () => check(false, 'Lịch đã thay đổi hoặc hết hạn. Hãy kiểm tra lại.', 409)
+    if (['move', 'cancel'].includes(op) && a.queue_state && a.queue_state !== 'withdrawn')
+      check(false, 'Lịch đã được tiếp nhận hoặc ghi vắng. Hãy liên hệ quầy.', 409)
     if (op === 'summary') {
       check(assigned && ['confirmed', 'completed'].includes(a.status))
       const history = await rows(
@@ -397,39 +452,40 @@ export async function service(op, b = {}, token = '') {
       check(manager)
       if (
         op === 'collect'
-          ? a.payment !== 'unpaid' || !['confirmed', 'completed'].includes(a.status)
+          ? a.queue_state === 'no_show' ||
+            a.payment !== 'unpaid' ||
+            !['confirmed', 'completed'].includes(a.status)
           : a.payment !== 'refund_pending'
       )
         conflict()
-      await rows(
-        'update appointments set payment=$1 where id=$2',
-        op === 'collect' ? 'paid' : 'refunded',
-        id,
-      )
+      await rows('update appointments set payment=$1 where id=$2', op === 'collect' ? 'paid' : 'refunded', id)
     } else if (op === 'complete') {
       check(assigned)
+      if (a.status === 'completed' && a.queue_state === 'done') return { id }
       if (a.status !== 'confirmed') conflict()
       check(
         a.day < today() || (a.day === today() && a.hour <= clock()),
         'Chưa đến giờ khám. Bạn chỉ có thể hoàn tất từ giờ hẹn.',
         409,
       )
+      check(a.queue_state === 'in_progress', 'Cần tiếp nhận, gọi lượt và bắt đầu khám trước.', 409)
       await rows(
         'insert into encounters(appointment,diagnosis,notes,drugs,follow_up,lab) values($1,$2,$3,$4,$5,$6)',
         id,
         need(b.diagnosis),
         need(b.notes, 2000),
-        JSON.stringify(
-          (b.drugs || []).slice(0, 30).map((d) => ({ name: need(d.name), dose: need(d.dose) })),
-        ),
+        JSON.stringify((b.drugs || []).slice(0, 30).map((d) => ({ name: need(d.name), dose: need(d.dose) }))),
         str(b.follow),
         str(b.lab, 2000),
       )
       await rows("update appointments set status='completed' where id=$1", id)
+      await rows(
+        "update visit_queue set state='done',finished=coalesce(finished,now()),version=version+1 where appointment=$1 and state='in_progress'",
+        id,
+      )
     } else {
       check(assigned || admin || (mine && op === 'cancel'))
-      if (op === 'cancel' ? !['confirmed', 'pending'].includes(a.status) : a.status !== 'pending')
-        conflict()
+      if (op === 'cancel' ? !['confirmed', 'pending'].includes(a.status) : a.status !== 'pending') conflict()
       const next = { confirm: 'confirmed', reject: 'rejected', cancel: 'cancelled' }[op]
       await rows(
         "update appointments set status=$1,reason=$2,payment=case when $1<>'confirmed' and payment='paid' then 'refund_pending' else payment end where id=$3",
@@ -526,6 +582,7 @@ export async function service(op, b = {}, token = '') {
       str(b.bio),
       !!b.visible,
     )
+    await ensureRooms()
     return a
   }
   if (op === 'specialty') {
@@ -713,10 +770,13 @@ export async function service(op, b = {}, token = '') {
     const queries = {
       appointments:
         'select id,slot,patient,family_id,status,fee,payment,method from appointments order by id desc',
-      slots: 'select id,doctor,day,hour,enabled from slots order by id desc',
+      slots: 'select id,doctor,room_id,day,hour,enabled from slots order by id desc',
       doctors: 'select id,specialty,fee,years,visible from doctors order by id desc',
       specialties: 'select * from specialties order by id desc',
-      events: 'select * from events order by id desc',
+      events: 'select id,appointment,actor,action,created,detail from events order by id desc',
+      rooms: 'select id,code,name,doctor,active from rooms order by id desc',
+      visit_queue:
+        'select id,appointment,room,visit_day,queue_no,state,arrived,called,started,finished,version from visit_queue order by id desc',
     }
     check(Object.hasOwn(queries, b.table))
     return { rows: await rows(queries[b.table] + ' limit 100') }

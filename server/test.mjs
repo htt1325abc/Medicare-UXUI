@@ -6,7 +6,7 @@ import { join } from 'node:path'
 const dir = await mkdtemp(join(tmpdir(), 'medicare-test-'))
 delete process.env.DATABASE_URL
 process.env.MED_DB = dir
-const { db, transaction, setup, rows, today } = await import('./db.mjs')
+const { db, transaction, setup, rows, one, today } = await import('./db.mjs')
 const { service } = await import('./service.mjs')
 const call = (op, body, token) => transaction(() => service(op, body, token))
 const login = async (name) =>
@@ -20,9 +20,24 @@ const day = today(2)
 const slotId = async (h) =>
   (await data(patient)).slots.find((s) => s.hour === h && s.day === day && s.doctor === 2).id
 const hold = async (h, key, t = patient) => call('hold', { id: await slotId(h), key }, t)
-// Advance only this fixture into the past, never bypass the server's time check.
-const startVisit = (id, offset = -2) =>
-  rows('update slots set day=$1 where id=(select slot from appointments where id=$2)', today(offset), id)
+let serial = 0
+const step = (id, action, version, token, reason = '', key = 'attempt-' + ++serial) =>
+  call('queueAction', { id, action, version, key, reason }, token)
+const startVisit = async (id, offset = -2) => {
+  await rows(
+    'update slots set day=$1 where id=(select slot from appointments where id=$2)',
+    today(offset),
+    id,
+  )
+  test.mock.timers.enable({ apis: ['Date'], now: Date.parse(today(offset) + 'T18:00:00+07:00') })
+  try {
+    await step(id, 'checkin', 0, admin)
+    await step(id, 'call', 1, doctor)
+    await step(id, 'start', 2, doctor)
+  } finally {
+    test.mock.timers.reset()
+  }
+}
 test.after(async () => {
   await db.close()
   await rm(dir, { recursive: true, force: true })
@@ -66,11 +81,7 @@ test('concurrent booking, idempotency, acceptance, results and AI', async () => 
   await assert.rejects(call('complete', { id, diagnosis: 'demo', notes: 'test' }, doctor), /Chưa đến giờ/)
   assert.ok(!(await data(patient)).results.some((x) => x.appointment === id))
   await startVisit(id)
-  await call(
-    'complete',
-    { id, diagnosis: 'demo', notes: 'test', drugs: [{ name: 'A', dose: 'B' }] },
-    doctor,
-  )
+  await call('complete', { id, diagnosis: 'demo', notes: 'test', drugs: [{ name: 'A', dose: 'B' }] }, doctor)
   assert.ok((await data(patient)).results.some((x) => x.appointment === id))
   assert.ok(!(await data(second)).results.some((x) => x.appointment === id))
   await call('collect', { id }, admin)
@@ -133,9 +144,7 @@ test('family booking checks ownership and separates notes, history and summaries
   await call('confirm', { id }, doctor)
   await startVisit(id, -3)
   await call('complete', { id, diagnosis: 'Mẫu', notes: 'Ghi chú riêng của An.' }, doctor)
-  const ownerVisit = (await data(patient)).appointments.find(
-    (x) => !x.family_id && x.status === 'completed',
-  )
+  const ownerVisit = (await data(patient)).appointments.find((x) => !x.family_id && x.status === 'completed')
   assert.ok(!(await call('summary', { id: ownerVisit.id }, doctor)).sources.includes(id))
   await call('personal', { id: family }, patient)
   const after = await data(patient)
@@ -177,9 +186,7 @@ test('Excel totals and appointment IDs match the selected 7, 30 or 90 day period
   }
   const visits = (await data(admin)).appointments
   for (const days of [7, 30, 90]) {
-    const target = visits.filter(
-      (a) => a.day >= today(1 - days) && a.day <= today() && a.payment === 'paid',
-    )
+    const target = visits.filter((a) => a.day >= today(1 - days) && a.day <= today() && a.payment === 'paid')
     const file = await call('xlsx', { days }, admin)
     const wb = new ExcelJS.Workbook()
     await wb.xlsx.load(Buffer.from(file.content, 'base64'))
@@ -197,4 +204,130 @@ test('Excel totals and appointment IDs match the selected 7, 30 or 90 day period
       target.map((a) => 'MC-' + a.id).sort(),
     )
   }
+})
+
+async function confirmed(hour, patientId = 1, doc = 2, day = today()) {
+  const slot = await one(
+    'insert into slots(doctor,day,hour) values($1,$2,$3) on conflict(doctor,day,hour) do update set enabled=true returning id',
+    doc,
+    day,
+    hour,
+  )
+  return (
+    await one(
+      "insert into appointments(slot,patient,booked_by,status,fee,symptoms) values($1,$2,$2,'confirmed',200000,'Riêng tư') returning id",
+      slot.id,
+      patientId,
+    )
+  ).id
+}
+const read = async (id, token) => (await data(token)).queue.find((q) => q.appointment === id)
+const at = (t, hour) =>
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse(today() + 'T' + hour + ':00+07:00') })
+test('one ticket per appointment across simultaneous reception desks, scope and atomic completion', async (t) => {
+  at(t, '12:15')
+  const id = await confirmed('11:00')
+  for (const token of [patient, other, doctor])
+    await assert.rejects(step(id, 'checkin', 0, token), { status: 403 })
+  const [first] = await Promise.all([step(id, 'checkin', 0, admin), step(id, 'checkin', 0, admin)])
+  assert.equal(first.ticket, 'A-001')
+  assert.equal((await data(admin)).queue.filter((q) => q.appointment === id).length, 1)
+  assert.equal((await read(id, admin)).symptoms, undefined)
+  assert.equal((await read(id, doctor)).symptoms, 'Riêng tư')
+  assert.equal(await read(id, second), undefined)
+  assert.equal(await read(id, other), undefined)
+  await assert.rejects(call('move', { id, slot: await slotId('09:00') }, patient), /tiếp nhận/)
+  for (const token of [doctor, admin, patient])
+    await assert.rejects(call('cancel', { id, reason: 'test' }, token), /tiếp nhận/)
+  for (const token of [admin, patient, other])
+    await assert.rejects(step(id, 'call', 1, token), { status: 403 })
+  await assert.rejects(call('complete', { id, diagnosis: 'A', notes: 'B' }, doctor), /tiếp nhận/)
+  await step(id, 'call', 1, doctor, '', 'replay')
+  assert.ok((await step(id, 'call', 1, doctor, '', 'replay')).replay)
+  assert.equal((await read(id, patient)).state, 'called')
+  await assert.rejects(step(id, 'start', 1, doctor), { status: 409 })
+  await step(id, 'start', 2, doctor)
+  await assert.rejects(step(id, 'finish', 3, doctor))
+  await assert.rejects(call('complete', { id }, doctor))
+  assert.equal((await read(id, admin)).state, 'in_progress')
+  for (let i = 0; i < 2; i++) await call('complete', { id, diagnosis: 'Mẫu V3', notes: 'Mẫu.' }, doctor)
+  assert.equal((await read(id, patient)).state, 'done')
+  assert.equal((await data(patient)).results.filter((e) => e.appointment === id).length, 1)
+  assert.equal((await rows("select id from events where action='complete' and appointment=$1", id)).length, 1)
+  assert.ok(
+    (await call('tables', { table: 'visit_queue' }, admin)).rows.some(
+      (q) => q.appointment === id && q.finished,
+    ),
+  )
+})
+test('arrival window, order by appointment, busy room, skip, recall, withdrawal and no-show', async (t) => {
+  at(t, '11:29')
+  const a = await confirmed('11:30'),
+    b = await confirmed('11:00', 7, 2, today(1)),
+    future = await confirmed('12:00', 7)
+  await assert.rejects(step(b, 'checkin', 0, admin), /trong ngày/)
+  await assert.rejects(step(future, 'checkin', 0, admin), /30 phút/)
+  await step(a, 'checkin', 0, admin)
+  await assert.rejects(step(a, 'call', 1, doctor), /Chưa đến giờ/)
+  await assert.rejects(step(a, 'withdraw', 1, admin), { status: 400 })
+  await step(a, 'withdraw', 1, admin, 'Nhầm mã')
+  await step(a, 'checkin', 2, admin)
+  const early = await confirmed('10:30', 7)
+  await step(early, 'checkin', 0, admin)
+  assert.equal((await read(a, patient)).ahead, 1)
+  t.mock.timers.tick(60000)
+  await assert.rejects(step(a, 'call', 3, doctor), /thứ tự/)
+  await step(early, 'call', 1, doctor)
+  await assert.rejects(step(a, 'call', 3, doctor), /bận/)
+  await step(early, 'skip', 2, doctor)
+  assert.equal((await read(a, patient)).ahead, 0)
+  await step(early, 'requeue', 3, doctor)
+  await step(early, 'call', 4, doctor)
+  await step(early, 'repeat', 5, doctor)
+  await step(early, 'skip', 6, doctor)
+  await step(early, 'no_show', 7, admin, 'Không có mặt')
+  await step(early, 'restore', 8, admin, 'Đã quay lại')
+  await assert.rejects(step(future, 'no_show', 0, admin, 'Chưa đến'), /15 phút/)
+  t.mock.timers.tick(45 * 60000)
+  await step(future, 'no_show', 0, admin, 'Đã kiểm tra')
+  assert.equal((await read(future, second)).queue_no, null)
+  await step(future, 'restore', 1, admin, 'Đến muộn')
+  assert.ok((await read(future, second)).ticket)
+})
+
+test('receptionist cannot read clinical or financial data, concurrent doctors cannot call into a busy room', async (t) => {
+  at(t, '16:30')
+  await call(
+    'staff',
+    { name: 'Quầy', email: 'desk@medicare.test', level: 'Lễ tân', password: 'Medicare2026!' },
+    admin,
+  )
+  const desk = await login('desk')
+  const x = await confirmed('12:30', 8),
+    y = await confirmed('14:30', 9, 4)
+  await rows(
+    'update slots set room_id=(select room_id from slots where id=(select slot from appointments where id=$1)) where id=(select slot from appointments where id=$2)',
+    y,
+    x,
+  )
+  await step(x, 'checkin', 0, desk)
+  await step(y, 'checkin', 0, desk)
+  const state = await data(desk)
+  assert.ok(state.queue.every((q) => !('symptoms' in q)))
+  assert.ok(state.appointments.every((a) => !('symptoms' in a) && !('payment' in a) && !('fee' in a)))
+  assert.deepEqual(state.results, [])
+  assert.deepEqual(state.queueStats, [])
+  await assert.rejects(call('tables', { table: 'visit_queue' }, desk))
+  await assert.rejects(call('sampleVisit', {}, desk))
+  const race = await Promise.allSettled([step(x, 'call', 1, doctor), step(y, 'call', 1, other)])
+  assert.equal(race.filter((r) => r.status === 'fulfilled').length, 1)
+  assert.equal((await read(x, desk)).state, 'called')
+  await assert.rejects(step(y, 'call', 1, other), /bận/)
+  await step(x, 'start', 2, doctor)
+  t.mock.timers.tick(86400000)
+  assert.equal((await read(x, patient))?.state, undefined)
+  assert.equal((await read(x, doctor)).state, 'in_progress')
+  await call('complete', { id: x, diagnosis: 'Mẫu', notes: 'Mẫu' }, doctor)
+  await assert.rejects(step(y, 'call', 1, other), /trong ngày/)
+  assert.ok((await data(admin)).queueStats.some((r) => r.started > 0))
 })

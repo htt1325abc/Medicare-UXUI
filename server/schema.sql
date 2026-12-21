@@ -25,10 +25,25 @@ CREATE TABLE IF NOT EXISTS personal (id serial PRIMARY KEY, owner int REFERENCES
 CREATE TABLE IF NOT EXISTS promos (id serial PRIMARY KEY, code text UNIQUE NOT NULL, percent int CHECK(percent BETWEEN 1 AND 100), active boolean DEFAULT true);
 CREATE TABLE IF NOT EXISTS reviews (id serial PRIMARY KEY, owner int REFERENCES accounts, score int CHECK(score BETWEEN 1 AND 5), content text, reply text DEFAULT '', created timestamptz DEFAULT now());
 CREATE TABLE IF NOT EXISTS reports (id serial PRIMARY KEY, owner int REFERENCES accounts, title text, content text, created timestamptz DEFAULT now());
+-- V3.0 clinic arrival queue. These tables are additive so existing V2 appointments remain readable.
+CREATE TABLE IF NOT EXISTS rooms (
+ id serial PRIMARY KEY, code text UNIQUE NOT NULL, name text NOT NULL, doctor int REFERENCES doctors,
+ active boolean NOT NULL DEFAULT true
+);
+CREATE TABLE IF NOT EXISTS visit_queue (
+ id serial PRIMARY KEY, appointment int UNIQUE NOT NULL REFERENCES appointments,
+ room int NOT NULL REFERENCES rooms, visit_day text NOT NULL CHECK(visit_day ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'),
+ queue_no int NOT NULL CHECK(queue_no > 0), state text NOT NULL DEFAULT 'waiting'
+   CHECK(state IN ('waiting','called','skipped','in_progress','done','no_show','withdrawn')),
+ arrived timestamptz NOT NULL DEFAULT now(), called timestamptz, started timestamptz, finished timestamptz,
+ reason text DEFAULT '', version int NOT NULL DEFAULT 1, created timestamptz NOT NULL DEFAULT now(),
+ UNIQUE(room, visit_day, queue_no)
+);
+CREATE INDEX IF NOT EXISTS visit_queue_day ON visit_queue(visit_day, room, queue_no);
 -- This schema is server-only. No direct client grants when installed in a Supabase project.
 DO $$ DECLARE t text;
 BEGIN
-FOREACH t IN ARRAY ARRAY['accounts','sessions','specialties','doctors','slots','appointments','events','encounters','messages','notifications','personal','promos','reviews','reports'] LOOP
+FOREACH t IN ARRAY ARRAY['accounts','sessions','specialties','doctors','slots','appointments','events','encounters','messages','notifications','personal','promos','reviews','reports','rooms','visit_queue'] LOOP
  EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY',t);
 END LOOP;
 END $$;
@@ -38,3 +53,27 @@ CREATE UNIQUE INDEX IF NOT EXISTS unique_phone ON accounts(phone) WHERE phone<>'
 ALTER TABLE appointments ADD COLUMN IF NOT EXISTS family_id int REFERENCES personal(id);
 ALTER TABLE personal ADD COLUMN IF NOT EXISTS archived boolean NOT NULL DEFAULT false;
 CREATE INDEX IF NOT EXISTS appointments_family ON appointments(family_id) WHERE family_id IS NOT NULL;
+
+ALTER TABLE events ADD COLUMN IF NOT EXISTS detail text;
+ALTER TABLE events ADD COLUMN IF NOT EXISTS request_key text;
+CREATE UNIQUE INDEX IF NOT EXISTS event_request ON events(actor,request_key) WHERE request_key IS NOT NULL;
+ALTER TABLE slots ADD COLUMN IF NOT EXISTS room_id int REFERENCES rooms;
+ALTER TABLE visit_queue ALTER COLUMN queue_no DROP NOT NULL;
+ALTER TABLE visit_queue ALTER COLUMN arrived DROP NOT NULL;
+ALTER TABLE visit_queue ADD COLUMN IF NOT EXISTS doctor int REFERENCES doctors;
+UPDATE visit_queue q SET doctor=s.doctor FROM appointments a JOIN slots s ON s.id=a.slot
+ WHERE q.appointment=a.id AND q.doctor IS NULL;
+ALTER TABLE visit_queue ALTER COLUMN doctor SET NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS busy_room ON visit_queue(room) WHERE state IN ('called','in_progress');
+CREATE UNIQUE INDEX IF NOT EXISTS busy_doctor ON visit_queue(doctor) WHERE state IN ('called','in_progress');
+
+-- Dedicated default room for each practitioner, including V2 doctors and new accounts.
+CREATE OR REPLACE FUNCTION assign_clinic_room() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF NEW.room_id IS NULL THEN
+    SELECT id INTO NEW.room_id FROM rooms WHERE doctor=NEW.doctor AND active ORDER BY id LIMIT 1;
+  END IF;
+  RETURN NEW;
+END $$;
+CREATE OR REPLACE TRIGGER default_room BEFORE INSERT ON slots
+ FOR EACH ROW EXECUTE FUNCTION assign_clinic_room();

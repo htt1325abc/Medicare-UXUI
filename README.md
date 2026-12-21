@@ -1,16 +1,16 @@
-# Medicare-UXUI · V2
+# Medicare-UXUI · V3.0
 
 **MediCare+** là app đặt lịch và quản lý buổi khám bằng React Native, Expo và TypeScript. Bệnh nhân, bác sĩ và quản trị viên đăng nhập riêng, dùng cùng cơ sở dữ liệu PostgreSQL. Giao diện tiếng Việt dựa trên ba bản xuất Figma của dự án.
 
-[Xem kế hoạch một ngày](PLAN.md) · [Xem kết quả kiểm thử](TESTING.md) · [Xem schema PostgreSQL](server/schema.sql)
+[Xem kế hoạch một ngày](PLAN.md) · [Xem kết quả kiểm thử](TESTING.md) · [Xem schema PostgreSQL](server/schema.sql) · [Kế hoạch và mô phỏng V3](docs/PLAN-V3.md)
 
-**Thiết kế V2** · [Đánh giá và kế hoạch phát triển](docs/REVIEW-V2.md) · [Xem ba trang chủ đề xuất](docs/v2/overview.png). Sau khi tải repo, mở `docs/v2/index.html` trong trình duyệt để so sánh ý tưởng với Android V1.
+## Một lượt khám trên ba phiên
 
-| Bệnh nhân | Bác sĩ | Quản trị |
+| Lễ tân tiếp nhận | Bệnh nhân nhận số | Bác sĩ gọi lượt |
 |:---:|:---:|:---:|
-| ![Trang chủ bệnh nhân](docs/android-v2/Patient.png) | ![Trang chủ bác sĩ](docs/android-v2/Doctor.png) | ![Tổng quan quản trị](docs/android-v2/Admin.png) |
+| ![Tiếp nhận](docs/v3/admin.png) | ![Phiếu chờ](docs/v3/patient.png) | ![Gọi lượt](docs/v3/doctor.png) |
 
-Ảnh chụp V2 trên máy ảo Android với dữ liệu mẫu. Tham khảo thêm các màn V1 gồm [bảng giờ khám](docs/Database.png), [lịch đã lưu](docs/Appointment.png) và [bản tóm tắt của bác sĩ](docs/AI.png).
+Ảnh chụp ứng dụng V3.0 trên web với dữ liệu thử. [Các màn Android V2](docs/android-v2) · [Đánh giá V2](docs/REVIEW-V2.md) · [Mô phỏng ban đầu của V3](docs/v3/index.html). Tải tệp HTML về máy để thử các kịch bản đề xuất. Mô phỏng độc lập với app và DB.
 
 ## Mở bản chạy thử
 
@@ -35,13 +35,22 @@ Tại màn giới thiệu, nhấn **Đăng nhập → Dùng thử theo vai trò*
 
 Mật khẩu khởi tạo cho dữ liệu mẫu là `Medicare2026!`. Ba nút trải nghiệm dùng thông tin này. Nếu đã đổi mật khẩu, hãy đăng nhập bằng biểu mẫu. Mã khôi phục tài khoản bệnh nhân hiển thị ngay trong bản thử.
 
+## Thử trong vài phút
+
+1. Mở ba tab và đăng nhập bằng ba vai trò trên. Tại **Quản trị → Tổng quan → Tiếp nhận hôm nay**, cuộn xuống cuối và chọn **Tạo hoặc mở lịch mẫu giờ này**. Nút chỉ có cho Super admin dùng PGlite cục bộ. Thao tác tạo lịch đã xác nhận với tài khoản mẫu vào mốc 00 hoặc 30 phút vừa qua. Nếu giờ đã kín, chọn lịch xác nhận khác của đúng bác sĩ hoặc thử lại vào mốc tiếp theo.
+2. **Bệnh nhân** đưa mã MC trên trang chủ. Tại quầy, tìm mã, đối chiếu họ tên rồi chọn **Xác nhận đã đến**. Bệnh nhân thấy số phiếu, tên người khám, phòng và số lượt trước mình. Có thể mở lại từ **Lịch hẹn → Phiếu khám hôm nay**.
+3. **Bác sĩ → Hàng chờ hôm nay** mở lượt đầu tiên đủ điều kiện. Chọn **Gọi** rồi **Bắt đầu khám**. Có thể gọi lại, tạm bỏ lượt hoặc đưa người vừa quay lại vào hàng. Phiếu bệnh nhân tự đổi trạng thái. Khi hoàn tất, bệnh nhân mở kết quả và phòng được giải phóng.
+4. **Quản trị → Cài đặt → Cơ sở dữ liệu** xem rooms, slots, visit_queue, appointments và events. Dùng **Tải lại** trên bảng đang mở. Báo cáo 7/30/90 ngày có thời gian chờ và tỷ lệ vắng.
+
+Quầy tiếp nhận từ 30 phút trước hẹn trong cùng ngày. Chỉ bác sĩ được phân công có thể gọi khi tới giờ. Hàng chờ ưu tiên giờ hẹn, sau đó là thời điểm đến. Không đổi hoặc hủy khi đã tiếp nhận. Lễ tân có thể thu hồi lượt chưa gọi nếu nhập nhầm. Chỉ ghi vắng thủ công sau 15 phút với lý do, có thể tiếp nhận lại trong ngày. Trạng thái thanh toán được lưu riêng.
+
 ## Demo dữ liệu hai chiều
 
 1. Mở ba tab riêng cho ba vai trò. Quản trị mở **Cài đặt → Cơ sở dữ liệu → slots**. Chọn Nguyễn Văn Minh, ngày mai và một giờ còn thiếu như 18:00. Nhấn **Thêm hoặc mở lại giờ**. Bảng hiển thị 100 dòng mới nhất.
 2. Bệnh nhân mở **Đặt lịch khám hoặc Chuyên khoa → Nội khoa → BS. Nguyễn Văn Minh → Đặt lịch khám**. Chọn đúng ngày và giờ. Kiểm tra giá và bấm tiếp tục để giữ chỗ 5 phút.
 3. Chọn **Tại bệnh viện** và xác nhận. Mở **appointments** bên quản trị, bấm **Tải lại** nếu bảng đang mở. Đối chiếu số sau MC- với cột id. Trạng thái lúc này là pending.
 4. Bác sĩ duyệt lịch. Màn bệnh nhân nhận thay đổi qua WebSocket. Nếu quản trị cũng vừa xử lý thì giao dịch đến sau bị từ chối. Khi hủy hoặc từ chối, giờ được mở lại.
-5. Đến giờ hẹn, bác sĩ chọn **Bắt đầu khám**, nhập dữ liệu mẫu, thử **Rút gọn lời dặn**, kê đơn mẫu và xác nhận hoàn tất. Bệnh nhân vào **Hồ sơ → Kết quả khám** để kiểm tra. Quản trị có thể xem lịch sử thao tác ở bảng events.
+5. Đúng ngày, lễ tân tiếp nhận tại quầy. Đến giờ hẹn, bác sĩ gọi lượt và chọn **Bắt đầu khám**, nhập dữ liệu mẫu, thử **Rút gọn lời dặn**, kê đơn mẫu và xác nhận hoàn tất. Bệnh nhân vào **Hồ sơ → Kết quả khám** để kiểm tra. Quản trị có thể xem lịch sử thao tác ở bảng events.
 
 Thời gian do server tính theo giờ Việt Nam. Lịch ngày mai chưa thể hoàn tất hôm nay. Để thử bước 5 ngay, chọn một lịch mẫu đã xác nhận và đã tới giờ. Một lịch chờ duyệt sẽ không xuất hiện ở vị trí ca tiếp theo của bác sĩ.
 

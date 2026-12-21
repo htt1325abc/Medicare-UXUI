@@ -1,3 +1,4 @@
+import { QueueTicket } from './queue'
 import { periods, periodFor } from './schedule'
 import { Week } from './home'
 import { canComplete, upcoming } from './schedule'
@@ -143,9 +144,7 @@ export function Visits() {
     manage = admin && d.me.info.level !== 'Lễ tân'
   const a = byId(d.appointments, p.id),
     doc = byId(d.doctors, ['doctor', 'book', 'review'].includes(s) ? p.id : a?.doctor)
-  const slots = d.slots.filter(
-    (x) => x.doctor === doc?.id && x.enabled && x.day + x.hour > d.day + d.clock,
-  )
+  const slots = d.slots.filter((x) => x.doctor === doc?.id && x.enabled && x.day + x.hour > d.day + d.clock)
   const free = slots.filter((x) => !x.taken)
   const [day, D] = useScreenValue(
       'day',
@@ -342,14 +341,13 @@ export function Visits() {
           <>
             <T w={600}>Người khám</T>
             <View style={[row, { flexWrap: 'wrap' }]}>
-              {[
-                { id: 0, name: 'Bản thân' },
-                ...members.map((m) => ({ id: m.id, name: m.content.name })),
-              ].map((m) => (
-                <Chip key={m.id} on={family === m.id} onPress={() => setFamily(m.id)}>
-                  {m.name}
-                </Chip>
-              ))}
+              {[{ id: 0, name: 'Bản thân' }, ...members.map((m) => ({ id: m.id, name: m.content.name }))].map(
+                (m) => (
+                  <Chip key={m.id} on={family === m.id} onPress={() => setFamily(m.id)}>
+                    {m.name}
+                  </Chip>
+                ),
+              )}
             </View>
             {missingMember && <T color={c.red}>Hồ sơ này không còn khả dụng. Hãy chọn lại người khám.</T>}
           </>
@@ -363,9 +361,7 @@ export function Visits() {
           set={chooseDay}
         />
         {!!slot && !selection && (
-          <T color={c.orange}>
-            Giờ vừa chọn không còn trống. Bạn hãy chọn giờ khác, ghi chú vẫn được giữ.
-          </T>
+          <T color={c.orange}>Giờ vừa chọn không còn trống. Bạn hãy chọn giờ khác, ghi chú vẫn được giữ.</T>
         )}
         {periods.map((label, i) => {
           const group = slots.filter((x) => x.day === day && periodFor(x.hour) === i)
@@ -501,11 +497,7 @@ export function Visits() {
             action={a.status === 'expired' ? 'Chọn giờ khác' : 'Xem lịch'}
             onPress={() =>
               a.status === 'expired'
-                ? go(
-                    'book',
-                    { id: a.doctor, sym: a.symptoms, family: a.family_id, patient: a.patient },
-                    true,
-                  )
+                ? go('book', { id: a.doctor, sym: a.symptoms, family: a.family_id, patient: a.patient }, true)
                 : tab('visits')
             }
           >
@@ -542,11 +534,7 @@ export function Visits() {
           [Landmark, 'Vietcombank', 'bank'],
           [CreditCard, 'Thẻ ngân hàng', 'card'],
         ].map(([I, n, v]: any) => (
-          <Card
-            key={v}
-            onPress={() => M(v)}
-            style={[row, { borderColor: method === v ? c.blue : c.line }]}
-          >
+          <Card key={v} onPress={() => M(v)} style={[row, { borderColor: method === v ? c.blue : c.line }]}>
             <I size={22} color={c.blue} />
             <T w={600} style={flex}>
               {n}
@@ -673,12 +661,13 @@ export function Visits() {
             min={later(d.day, -90)}
             max={later(d.day, 90)}
             marked={
-              new Set(
-                d.appointments.filter((x) => !['expired', 'held'].includes(x.status)).map((x) => x.day),
-              )
+              new Set(d.appointments.filter((x) => !['expired', 'held'].includes(x.status)).map((x) => x.day))
             }
           />
         )}
+        <Btn kind="light" icon={Clock3} onPress={() => go('queue')}>
+          {patient ? 'Phiếu khám hôm nay' : admin ? 'Tiếp nhận hôm nay' : 'Hàng chờ hôm nay'}
+        </Btn>
         {patient && (
           <Btn kind="light" icon={Plus} onPress={() => go('specialties')}>
             Đặt lịch mới
@@ -768,16 +757,26 @@ export function Visits() {
     )
   }
   const pending = a.status === 'pending',
-    accepted = a.status === 'confirmed'
+    accepted = a.status === 'confirmed',
+    locked = !!a.queue_state && a.queue_state !== 'withdrawn'
   return (
     <Page title="Chi tiết lịch hẹn">
       <View style={row}>
         <T w={700} style={flex}>
           MC-{a.id}
         </T>
-        <Tag value={a.status} />
+        <Tag value={(accepted && a.queue_state) || a.status} />
       </View>
-      {profile}
+      {patient && accepted && (a.day === d.day || a.queue_state === 'in_progress') ? (
+        <QueueTicket a={a} />
+      ) : (
+        profile
+      )}
+      {!patient && accepted && (a.day === d.day || ['called', 'in_progress'].includes(a.queue_state)) && (
+        <Btn onPress={() => go('queue', { id: a.id })}>
+          {admin ? 'Mở quầy tiếp nhận' : 'Xem lượt tại phòng khám'}
+        </Btn>
+      )}
       <Card>
         <KV k="Người khám" v={a.patient_name} />
         <KV k="Ngày" v={date(a.day)} />
@@ -806,14 +805,13 @@ export function Visits() {
       )}
       {doctor && accepted && (
         <>
-          {!canComplete(a, d) && (
-            <Muted>
-              Chỉ có thể khám từ {a.hour} ngày {date(a.day)}.
-            </Muted>
+          {canComplete(a, d) ? (
+            <Btn icon={Stethoscope} onPress={() => go('exam', p)}>
+              Tiếp tục khám
+            </Btn>
+          ) : (
+            <Muted>Chỉ khám khi bệnh nhân đã đến, được gọi và đến giờ hẹn.</Muted>
           )}
-          <Btn disabled={!canComplete(a, d)} icon={Stethoscope} onPress={() => go('exam', p)}>
-            Bắt đầu khám
-          </Btn>
           <Btn kind="light" onPress={() => go('ai', { id: a.id })}>
             Tóm tắt trước khám
           </Btn>
@@ -822,12 +820,12 @@ export function Visits() {
           </Btn>
         </>
       )}
-      {(patient || admin) && (accepted || pending) && (
+      {!locked && (patient || admin) && (accepted || pending) && (
         <Btn kind="light" icon={CalendarClock} onPress={() => go('book', { move: a.id, id: a.doctor })}>
           Thay đổi lịch
         </Btn>
       )}
-      {(accepted || (patient && pending)) && (
+      {!locked && (accepted || (patient && pending)) && (
         <Btn kind="danger" onPress={() => go('cancel', p)}>
           Hủy lịch hẹn
         </Btn>

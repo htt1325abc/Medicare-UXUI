@@ -34,12 +34,16 @@ export type State = {
   day: string
   clock: string
   demo: boolean
+  localSamples: boolean
   doctors: Row[]
   specialties: Row[]
   appointments: Row[]
   patients: Row[]
   notices: Row[]
   slots: Row[]
+  rooms: Row[]
+  queue: Row[]
+  queueStats: Row[]
   results: Row[]
   contacts: Row[]
   messages: Row[]
@@ -102,8 +106,7 @@ export const shadow = {
 }
 export const flex = { flex: 1 }
 export const row = { flexDirection: 'row', alignItems: 'center', gap: 10 } as const
-export const cash = (amount: number) =>
-  amount == null ? '—' : Number(amount).toLocaleString('vi-VN') + ' đ'
+export const cash = (amount: number) => (amount == null ? '—' : Number(amount).toLocaleString('vi-VN') + ' đ')
 export const date = (d: string) => d?.slice(0, 10).split('-').reverse().join('/')
 export const later = (d: string, n: number) =>
   new Date(Date.parse(d) + n * 86400000).toISOString().slice(0, 10)
@@ -375,6 +378,13 @@ export function Pill({ children, color = c.teal, bg = '#E1F7F0' }: any) {
   )
 }
 export const status: Record<string, string> = {
+  waiting: 'Chờ khám',
+  called: 'Đã gọi',
+  skipped: 'Tạm bỏ lượt',
+  in_progress: 'Đang khám',
+  no_show: 'Đã ghi vắng',
+  withdrawn: 'Đã thu hồi',
+  done: 'Đã khám',
   pending: 'Chờ xác nhận',
   confirmed: 'Đã xác nhận',
   cancelled: 'Đã hủy',
@@ -384,14 +394,13 @@ export const status: Record<string, string> = {
   expired: 'Hết hạn',
 }
 export function Tag({ value }: any) {
-  const [color, bg] =
-    value === 'confirmed'
-      ? [c.green, '#DBF7EA']
-      : value === 'completed'
-        ? [c.blue, c.light]
-        : ['pending', 'held'].includes(value)
-          ? [c.orange, '#FFF2D8']
-          : [c.red, '#FFEEF0']
+  const [color, bg] = ['confirmed', 'waiting', 'called', 'in_progress'].includes(value)
+    ? [c.green, '#DBF7EA']
+    : ['completed', 'done'].includes(value)
+      ? [c.blue, c.light]
+      : ['pending', 'held'].includes(value)
+        ? [c.orange, '#FFF2D8']
+        : [c.red, '#FFEEF0']
   return (
     <Pill color={color} bg={bg}>
       {status[value] || value}
@@ -609,16 +618,7 @@ export function Hero({ children, style }: any) {
     </LinearGradient>
   )
 }
-export function Page({
-  children,
-  title,
-  root = false,
-  hero,
-  action,
-  footer,
-  plain = false,
-  scrollRef,
-}: any) {
+export function Page({ children, title, root = false, hero, action, footer, plain = false, scrollRef }: any) {
   const { back, refresh, data, screen, memory } = useApp(),
     { top, bottom } = useSafeAreaInsets()
   const ownScroll = React.useRef<ScrollView>(null)
@@ -762,7 +762,7 @@ export function Visit({ a, actions = true }: any) {
           <T s={14} w={700} style={flex}>
             {a.hour} · {date(a.day)}
           </T>
-          <Tag value={a.status} />
+          <Tag value={(a.status === 'confirmed' && a.queue_state) || a.status} />
         </View>
         <View style={row}>
           <Avatar photo={patient ? d?.photo : null} name={a.patient_name} size={43} />

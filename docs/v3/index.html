@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MediCare+ · Mô phỏng V3</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#102f3b;--teal:#00766d;--muted:#546c75;--paper:#f4f8f8;--mint:#a5f2d1;--line:#d7e4e4}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 'Noto Sans',Arial,sans-serif}
+main{width:min(1060px,91%);margin:auto;padding:25px 0}
+header,.bar,footer,.route,.foot,.nav,.scene{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{border-bottom:1px solid var(--line);padding-bottom:19px}
+.brand{font-size:21px;letter-spacing:-.75px;font-weight:800;display:flex;align-items:center;gap:9px}
+.logo{width:32px;height:32px;background:var(--teal);border-radius:11px;display:grid;place-items:center}
+.logo:after{content:'';width:20px;height:20px;clip-path:polygon(33% 0,67% 0,67% 33%,100% 33%,100% 67%,67% 67%,67% 100%,33% 100%,33% 67%,0 67%,0 33%,33% 33%);background:var(--mint)}
+header small,footer{font-size:13px;color:var(--muted)}
+h1,h2,p{margin:0}
+h1,h2{font-family:'Noto Sans Display',Arial,sans-serif;line-height:1.2;letter-spacing:-.04em}
+h1{font-size:clamp(30px,4vw,42px)}
+.bar{margin:32px 0 24px;flex-wrap:wrap}
+button,select{font:inherit;color:inherit;cursor:pointer;min-height:46px;font-size:15px;font-weight:600}
+button{background:none;border:none;padding:0}
+select{background:white;border:1px solid var(--line);border-radius:12px;padding:0 10px}
+label{font-size:14px;color:var(--muted)}
+label select{margin-left:10px;color:var(--ink)}
+:focus-visible{outline:3px solid #09867f;outline-offset:3px}
+.route{align-items:stretch;gap:6px;margin-bottom:26px}
+.route button{flex:1;text-align:left;padding:9px 4px;color:var(--muted);border-top:4px solid var(--line);line-height:1.4}
+.route button[aria-current],.route button:hover{border-color:var(--teal);color:var(--teal)}
+.route button[aria-current]{font-weight:800}
+.route button small{display:block;font:13px 'Noto Sans Mono',monospace;margin-bottom:5px}
+.scene{display:grid;grid-template-columns:36% 1fr;gap:6%;align-items:stretch}
+.ticket{background:var(--ink);color:white;position:relative;overflow:hidden;isolation:isolate;border-radius:25px;display:flex;flex-direction:column}
+.ticket:before{content:'';position:absolute;width:86%;aspect-ratio:1;border-radius:50%;right:-36%;top:-13%;background:repeating-radial-gradient(ellipse at center,transparent 0 10px,#a5f2d12b 10.3px 11px);z-index:-1;transform:skewY(-24deg) scaleY(1.18);mask-image:linear-gradient(to left,black 40%,transparent)}
+.body{padding:29px;flex:1}
+.caption{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.12em;color:var(--teal)}
+.ticket .caption,.number{color:var(--mint)}
+.number{font:700 clamp(50px,6vw,78px)/1.35 'Noto Sans Mono',monospace;letter-spacing:-.065em;margin:9px 0 16px}
+.ticket h2{font-size:26px;letter-spacing:-.02em}
+.ticket p{color:#deeeeb;font-size:15px;margin-top:9px}
+.foot{margin:0 26px;position:relative;border-top:2px dashed #ffffff55;padding:22px 0;font-size:14px}
+.foot:before,.foot:after{content:'';position:absolute;top:-14px;left:-39px;width:26px;height:26px;border-radius:50%;background:var(--paper)}
+.foot:after{left:auto;right:-39px}
+.foot b{display:block;margin-top:3px;font-size:15px}
+.foot span{color:#deeeeb;font-size:13px}
+.foot div:last-child{text-align:right}
+.detail{display:flex;flex-direction:column;justify-content:space-between}
+.detail h2{font-size:clamp(24px,3vw,32px);margin:8px 0 5px}
+.role{display:grid;grid-template-columns:40px 1fr;align-items:start;gap:14px;padding:15px 0;border-bottom:1px solid var(--line)}
+.role:last-child{border:0}
+.role b{font-size:15px}
+.role p{font-size:15px;color:var(--muted);margin-top:2px}
+svg{width:40px;height:40px;padding:8px;border-radius:13px;background:#e2f6f0;stroke:var(--teal);stroke-width:1.8;fill:none;stroke-linejoin:round;stroke-linecap:round}
+.nav{justify-content:flex-start;margin-top:12px;gap:10px}
+.nav button{border-radius:12px;border:1px solid var(--line);padding:10px 17px;min-height:50px}
+button:disabled{cursor:default;opacity:.45}
+#next{background:var(--teal);color:white;border:none;padding-inline:23px}
+#next:hover{background:var(--ink)}
+footer{margin-top:34px;border-top:1px solid var(--line);padding-top:16px;flex-wrap:wrap}
+a{color:var(--teal);font-weight:600;text-underline-offset:3px}
+@media(max-width:760px){
+main{padding-top:15px}.brand{font-size:18px}header{padding-bottom:14px}header small{font-size:12px}
+h1{text-wrap:balance}.bar{margin:19px 0 16px}label{width:100%;display:flex;align-items:center}select{flex:1;min-width:0}
+.scene{grid-template-columns:1fr;gap:22px}.route{display:grid;grid-template-columns:repeat(3,1fr);margin-bottom:12px}.route:has(> :nth-child(4):last-child){grid-template-columns:repeat(2,1fr)}.route button{font-size:13px;padding:4px;min-height:50px}.route button small{margin:0}.route button small{font-size:12px}
+.body{padding:22px 23px 18px}.number{margin:0 0 5px}.foot{padding:12px 0}.ticket h2{font-size:22px}.ticket p{margin-top:5px}
+.role{padding:12px 0;gap:10px}.nav button,#next{padding:8px 12px;font-size:14px}.nav button{flex-shrink:0}#next{flex:1;flex-shrink:1}footer{margin-top:24px}
+}
+</style>
+<main>
+<header><div class="brand"><span class="logo"></span>MediCare+</div><small>V3 &nbsp; / &nbsp; Mô phỏng tương tác</small></header>
+<div class="bar"><h1>Một lịch hẹn, ba góc nhìn</h1><label>Kịch bản<select id="scenario"><option>Đến khám và tái khám</option><option>Vắng mặt khi đến giờ</option><option>Nhận giờ vừa trống</option></select></label></div>
+<nav class="route" aria-label="Mốc thời gian" id="steps"></nav>
+<div class="scene">
+<section class="ticket" aria-label="Phiếu trên máy bệnh nhân">
+<div class="body"><div class="caption" id="kind"></div><div class="number" id="number"></div><h2 id="state"></h2><p id="note"></p></div>
+<div class="foot"><div><span>Nội khoa</span><b>BS. Nguyễn Văn Minh</b></div><div><span id="where"></span><b id="time"></b></div></div>
+</section>
+<section class="detail" aria-live="polite">
+<div><div id="phase" class="caption"></div><h2 id="heading"></h2></div>
+<div>
+<div class="role"><svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2q0-5 8-5t8 5v2"/></svg><div><b>Bệnh nhân</b><p id="patient"></p></div></div>
+<div class="role"><svg viewBox="0 0 24 24"><path d="M6 3H3v6a5 5 0 0 0 10 0V3h-3M8 14v1a6 6 0 0 0 12 0v-3"/><circle cx="20" cy="10" r="2"/></svg><div><b>Bác sĩ</b><p id="doctor"></p></div></div>
+<div class="role"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 10h18M9 10v10M13 14h4"/></svg><div><b>Quản trị · Lễ tân</b><p id="admin"></p></div></div>
+</div>
+<div class="nav"><button id="prev">← Trước</button><button id="next"></button></div>
+</section>
+</div>
+<footer><span>Dữ liệu mẫu · Thao tác tại đây không thay đổi lịch trong ứng dụng.</span><a href="../PLAN-V3.md" download>Tải kế hoạch V3 (.md) ↓</a></footer>
+</main>
+<script>
+const flows=[
+[
+['08:15','Lịch hẹn','Mã lịch','MC-1042','Đã xác nhận','Đưa mã lịch tại quầy tiếp nhận khi bạn đến phòng khám.','Quầy tiếp nhận','08:30','Trước giờ khám','Mở phiếu hẹn của người khám.','Thấy lịch đã xác nhận, chưa có mặt trong hàng chờ.','Tìm mã MC-1042 và đối chiếu tên người khám trước khi cấp số.','Xác nhận đã đến'],
+['08:18','Tiếp nhận','Số thứ tự','A-017','Còn 2 lượt trước bạn','Vui lòng chờ gần phòng A. Phiếu sẽ cập nhật khi đến lượt.','Phòng A','08:30','Lễ tân vừa cấp số A-017','Xem số lượt phía trước mà không thấy tên người khác.','Sau khi xử lý hai lượt trước, có thể gọi A-017 từ hàng chờ.','Thấy giờ tiếp nhận. Nhập lại cùng mã vẫn trả về số A-017.','Gọi A-017 lúc 08:30'],
+['08:30','Gọi số','Số thứ tự','A-017','Mời vào phòng A','Bác sĩ đang chờ bạn. Hãy đưa phiếu này khi vào phòng.','Phòng A','08:30','Đã đến lượt của bạn','Nhận thông báo trong ứng dụng và thấy số phòng.','Kiểm tra người khám, mở đúng hồ sơ rồi bắt đầu.','Thấy thời điểm gọi. Có thể hỗ trợ tìm người bệnh nếu vắng mặt.','Bắt đầu khám'],
+['08:31','Đang khám','Số thứ tự','A-017','Đang khám','Kết quả sẽ xuất hiện trong Hồ sơ sau khi bác sĩ xác nhận.','Phòng A','08:30','Phòng A đang có người khám','Vẫn xem được phiếu. Thao tác tự đổi hoặc hủy giờ tạm khóa.','Nhập kết quả, lời dặn và đề xuất thời gian tái khám nếu cần.','Thấy phòng bận và số lượt chờ, không thấy nội dung khám.','Phát hành kết quả'],
+['08:46','Kết quả','Mã lịch','MC-1042','Đã có kết quả','Xem lời dặn và thời gian tái khám bác sĩ vừa đề xuất.','Phòng A','08:30','Hoàn tất lượt khám','Mở kết quả và xem các giờ phù hợp cho lần hẹn sau.','Đã phát hành kết quả và có thể gọi lượt kế tiếp.','Phòng A sẵn sàng. Trạng thái thu phí được theo dõi riêng.','Xem giờ tái khám'],
+['08:48','Tái khám','Giờ gợi ý','09:00','Thứ Hai, 28/12','Lịch mới chưa được đặt. Bạn có thể chọn giờ khác trước khi xác nhận.','Còn trống','3 khung giờ','Từ lời dặn đến lần hẹn mới','Chọn một trong ba giờ trống, kiểm tra phí rồi gửi yêu cầu cho đúng hồ sơ.','Xem được lần khám gốc sau khi lịch tái khám được xác nhận.','Chỉ ghi nhận đã đặt khi có lịch mới hợp lệ. Hủy lịch sẽ mở lại đề xuất còn hạn.']
+],
+[
+['08:30','Đến giờ','Mã lịch','MC-1042','Chưa tiếp nhận','Đến quầy và đưa mã lịch nếu bạn đang ở phòng khám.','Phòng A','08:30','Đến giờ nhưng chưa có mặt','Chưa được cấp số thứ tự.','Tiếp tục xử lý những người đã có mặt và đến giờ.','Tra cứu lịch chưa tiếp nhận, chưa đánh dấu vắng tự động.','Đến 08:45'],
+['08:45','Quá giờ','Mã lịch','MC-1042','Đã qua giờ hẹn','Liên hệ quầy tiếp nhận để được hỗ trợ.','Phòng A','08:30','Lễ tân cần kiểm tra','Có thể liên hệ để báo đến muộn.','Lịch chưa tiếp nhận vẫn nằm ngoài hàng gọi số.','Sau 15 phút, kiểm tra xem bệnh nhân đã đến hay chưa. Xác nhận thủ công nếu vắng.','Xác nhận vắng'],
+['08:48','Ghi vắng','Mã lịch','MC-1042','Đã ghi nhận vắng','Nếu đã đến, hãy liên hệ quầy để kiểm tra lại phiếu.','Phòng A','08:30','Ghi vắng có lịch sử','Thấy trạng thái và cách liên hệ. Khoản đã thanh toán được đối soát riêng.','Không có kết quả khám được tạo cho lịch vắng.','Có thể khôi phục khi người bệnh đến muộn trong ngày và ca còn hiệu lực.','Tiếp nhận người đến muộn'],
+['08:55','Đã đến','Số thứ tự','A-021','Đã vào hàng chờ','Vui lòng chờ gần phòng A.','Phòng A','08:30','Khôi phục lượt trong ngày','Nhận số sau khi đối chiếu lại mã lịch.','Thấy bệnh nhân trở lại trong danh sách chờ, ca đang khám được giữ nguyên.','Ghi lại lý do khôi phục và thời điểm đến thực tế.']
+],
+[
+['09:00','Đăng ký','Buổi mong muốn','Chiều','Đợi giờ trống','Bạn đã đăng ký nhận thông báo khi có giờ phù hợp trong buổi chiều.','Nội khoa','Hôm nay','Hết giờ nhưng vẫn có thể đăng ký','Chọn bác sĩ và khoảng giờ mong muốn.','Giữ nguyên lịch làm việc đã công bố.','Xem nhu cầu theo buổi. Danh sách này tách riêng khỏi hàng chờ tại quầy.','Một lịch được hủy'],
+['09:12','Giờ trống','Giờ vừa mở','14:30','Đang chờ đến lượt mời','Một người đăng ký trước bạn đang cân nhắc khung giờ này.','Nội khoa','Hôm nay','Một giờ trống, một lời mời','Chưa thể đặt khi giờ đang được giữ cho người khác.','Không thấy hai lịch hẹn trùng giờ.','Sau 5 phút, nếu người đầu tiên chưa nhận thì chuyển lời mời cho người kế tiếp.','Hết 5 phút'],
+['09:17','Lời mời','Giờ dành cho bạn','14:30','Giữ đến 09:22','Kiểm tra phí 200.000 đ. Bạn có thể nhận giờ hoặc bỏ qua.','Nội khoa','Hôm nay','Lời mời đến lượt bạn','Nhận thông báo và xem lại thông tin trước khi gửi yêu cầu.','Chưa nhận yêu cầu khám trong lúc bệnh nhân cân nhắc.','Giờ đang được giữ riêng, chưa hiển thị cho người đặt trực tiếp.','Nhận giờ và gửi yêu cầu'],
+['09:19','Đã nhận','Mã lịch mới','MC-1057','Chờ bác sĩ xác nhận','Đã gửi yêu cầu cho khung giờ 14:30 hôm nay.','Nội khoa','14:30','Giờ vừa trống đã được đặt lại','Kiểm tra trạng thái trong Lịch hẹn.','Thấy một yêu cầu mới trong danh sách cần duyệt.','Đối chiếu được lịch mới với lời mời đã nhận. Lời mời cũ không còn hiệu lực.']
+]]
+const el=id=>document.getElementById(id)
+let scenario=0,index=1
+el('scenario').selectedIndex=0
+function render(){
+ const flow=flows[scenario],row=flow[index]
+ ;['kind','number','state','note','where','time','heading','patient','doctor','admin'].forEach((id,i)=>el(id).textContent=row[i+2])
+ el('phase').textContent=(scenario===2?'V3.2':index===5?'V3.1':'V3.0')+' · '+row[0]+' · Bước '+(index+1)+' / '+flow.length
+ el('prev').disabled=index===0
+ el('next').textContent=row[12]?row[12]+' →':'↺ Xem lại từ đầu'
+ const nav=el('steps')
+ if(nav.children.length!==flow.length)nav.replaceChildren(...flow.map((_,i)=>{
+  const b=document.createElement('button')
+  b.onclick=()=>{index=i;render()}
+  return b
+ }))
+ flow.forEach((s,i)=>{
+  const b=nav.children[i]
+  b.innerHTML='<small>'+s[0]+'</small>'+s[1]
+  if(i===index)b.setAttribute('aria-current','step');else b.removeAttribute('aria-current')
+ })
+ const b=nav.children[index]
+ nav.scrollLeft=b.offsetLeft-nav.offsetLeft-(nav.clientWidth-b.clientWidth)/2
+}
+el('scenario').onchange=e=>{scenario=e.target.selectedIndex;index=0;render()}
+el('next').onclick=()=>{index=(index+1)%flows[scenario].length;render()}
+el('prev').onclick=()=>{if(index>0)index--;render()}
+render()
+</script>
+</html>

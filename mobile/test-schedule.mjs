@@ -35,7 +35,8 @@ test('doctor cannot finish early and current minute cannot be booked', () => {
   assert.ok(!canComplete(visit('09:06'), now))
   assert.ok(!canComplete(visit('08:00', 'confirmed', '2027-01-01'), now))
   assert.ok(!canComplete(visit('08:00', 'pending'), now))
-  assert.ok(canComplete(visit('09:05'), now))
+  assert.ok(!canComplete(visit('09:05'), now))
+  assert.ok(canComplete({ ...visit('09:05'), queue_state: 'in_progress' }, now))
   assert.ok(!opening({ ...visit('09:05'), enabled: true }, now))
   assert.ok(opening({ ...visit('09:30'), enabled: true }, now))
 })
@@ -65,4 +66,17 @@ test('booking and doctor filters agree on noon and evening cutoffs', () => {
     ['08:00', '11:30', '12:00', '17:30', '18:00', '21:30'].map((t) => periodFor(t)),
     [0, 0, 1, 1, 2, 2],
   )
+})
+import { currentTicket, arrivalDelta } from './src/schedule.ts'
+test('checked-in patient keeps ticket after appointment hour, ahead of future bookings', () => {
+  const waiting = { ...visit('08:30'), queue_state: 'waiting' }
+  const called = { ...visit('08:00'), queue_state: 'called' }
+  const future = visit('10:00')
+  assert.equal(currentTicket([future, waiting], now), waiting)
+  assert.equal(currentTicket([future, waiting, called], now), called)
+  assert.equal(currentTicket([{ ...waiting, day: '2026-12-30' }], now), undefined)
+  assert.equal(arrivalDelta(visit('09:35'), now), -30)
+  assert.equal(currentTicket([visit('09:36')], now), undefined)
+  assert.equal(nextVisit([waiting, called, future], now), future)
+  assert.ok(!canComplete(called, now))
 })

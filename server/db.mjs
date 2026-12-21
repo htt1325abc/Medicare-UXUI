@@ -1,15 +1,33 @@
 import { PGlite } from '@electric-sql/pglite'
 import pg from 'pg'
-import { readFile } from 'node:fs/promises'
-import { scryptSync, randomBytes, timingSafeEqual } from 'node:crypto'
+import { readFile, mkdir, realpath } from 'node:fs/promises'
+import { createServer } from 'node:net'
+import { createHash, scryptSync, randomBytes, timingSafeEqual } from 'node:crypto'
 export const digest = (s, salt = randomBytes(16).toString('hex')) =>
   salt + ':' + scryptSync(s, salt, 32).toString('hex')
 export const verify = (s, h) => timingSafeEqual(Buffer.from(digest(s, h.split(':')[0])), Buffer.from(h))
 export const today = (n = 0) => new Date(Date.now() + 7 * 3600000 + n * 86400000).toISOString().slice(0, 10)
 export const clock = () => new Date(Date.now() + 7 * 3600000).toISOString().slice(11, 16)
+const localPath = process.env.MED_DB || new URL('./data', import.meta.url).pathname
+// Linux abstract sockets disappear even after an unclean process exit. Never open a second
+// embedded Postgres against the same directory, including CLI scripts importing this module.
+if (!process.env.DATABASE_URL && !localPath.includes('://') && process.platform === 'linux') {
+  await mkdir(localPath, { recursive: true })
+  const canonical = await realpath(localPath)
+  const lock = createServer((socket) => socket.end())
+  await new Promise((resolve, reject) => {
+    lock.once('error', (err) =>
+      reject(
+        err.code === 'EADDRINUSE' ? new Error('PGlite đang chạy. Dùng API hoặc chọn MED_DB riêng.') : err,
+      ),
+    )
+    lock.listen('\0medicare-' + createHash('sha256').update(canonical).digest('hex'), resolve)
+  })
+  lock.unref()
+}
 export const db = process.env.DATABASE_URL
   ? new pg.Client({ connectionString: process.env.DATABASE_URL })
-  : new PGlite(process.env.MED_DB || new URL('./data', import.meta.url).pathname)
+  : new PGlite(localPath)
 if (db.connect) await db.connect()
 export const rows = async (query, ...args) => (await db.query(query, args)).rows
 export const one = async (...args) => (await rows(...args))[0]
@@ -48,6 +66,7 @@ export async function setup() {
   const sql = await readFile(new URL('./schema.sql', import.meta.url), 'utf8')
   if (db.exec) await db.exec(sql)
   else await db.query(sql)
+  await transaction(ensureRooms)
   if ((await one('select count(*) n from accounts')).n > 0) return
   if (process.env.DATABASE_URL && process.env.SEED_DEMO !== '1') return
   await transaction(async () => {
@@ -114,6 +133,7 @@ export async function setup() {
         years === 12 ? 4.9 : 4.8,
       )
     }
+    await ensureRooms()
     await rows(
       'insert into slots(doctor,day,hour) select id,days,hours from doctors cross join unnest($1::text[]) days cross join unnest($2::text[]) hours',
       Array.from({ length: 15 }, (_, i) => today(i)),
@@ -161,4 +181,15 @@ export async function setup() {
       JSON.stringify({ name: 'Cân nặng', value: '52.5', day: today() }),
     )
   })
+}
+
+export async function ensureRooms() {
+  await rows(`insert into rooms(code,name,doctor)
+    select code,'Phòng khám '||code,id from (
+      select id,case id when 2 then 'A' when 4 then 'B' when 5 then 'C' else 'D'||id end as code
+      from doctors d where not exists(select 1 from rooms r where r.doctor=d.id)) missing
+    order by id on conflict(code) do nothing`)
+  await rows(
+    'update slots s set room_id=r.id from rooms r where s.room_id is null and s.doctor=r.doctor and r.active',
+  )
 }

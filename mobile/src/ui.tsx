@@ -25,7 +25,7 @@ import {
   Search,
   Eye,
   EyeOff,
-  HeartPulse,
+  Activity,
   UserRound,
 } from 'lucide-react-native'
 export type Row = Record<string, any>
@@ -52,6 +52,7 @@ export type State = {
 export type Nav = (name: string, params?: Row, replace?: boolean) => void
 type Scope = {
   data: State
+  memory: Row
   screen: string
   p: Row
   go: Nav
@@ -65,31 +66,44 @@ type Scope = {
 }
 export const Context = createContext<Scope>(null!)
 export const useApp = () => useContext(Context)
+// One memory object per navigation entry, discarded when the entry is removed.
+export function useScreenValue<V>(key: string, initial: V): [V, (v: V) => void] {
+  const { memory } = useApp()
+  const [value, set] = useState<V>(() => memory[key] ?? initial)
+  return [
+    value,
+    (v) => {
+      memory[key] = v
+      set(v)
+    },
+  ]
+}
 export const c = {
-  ink: '#102742',
-  navy: '#082B4B',
-  muted: '#59708A',
-  blue: '#006DA5',
-  aqua: '#079BC6',
-  teal: '#007D73',
-  light: '#E7F6FD',
-  bg: '#F3F8FC',
-  line: '#DFEAF2',
+  ink: '#102F3B',
+  navy: '#0D3344',
+  muted: '#546C75',
+  blue: '#00766D',
+  aqua: '#09867F',
+  teal: '#00766D',
+  light: '#E2F6F0',
+  bg: '#F4F8F8',
+  line: '#DDE8E9',
   red: '#BB3545',
   green: '#087955',
-  orange: '#A35A06',
+  orange: '#975008',
   white: '#FFFFFF',
 }
 export const shadow = {
   shadowColor: '#153D62',
-  shadowOpacity: 0.07,
+  shadowOpacity: 0.035,
   shadowRadius: 13,
   shadowOffset: { width: 0, height: 5 },
-  elevation: 2,
+  elevation: 1,
 }
 export const flex = { flex: 1 }
 export const row = { flexDirection: 'row', alignItems: 'center', gap: 10 } as const
-export const cash = (amount: number) => (amount == null ? '—' : Number(amount).toLocaleString('vi-VN') + ' đ')
+export const cash = (amount: number) =>
+  amount == null ? '—' : Number(amount).toLocaleString('vi-VN') + ' đ'
 export const date = (d: string) => d?.slice(0, 10).split('-').reverse().join('/')
 export const later = (d: string, n: number) =>
   new Date(Date.parse(d) + n * 86400000).toISOString().slice(0, 10)
@@ -114,7 +128,7 @@ export const photos = [
   require('../assets/p-110.jpg'),
   require('../assets/p-172.jpg'),
 ]
-export function T({ children, s = 14, w = 400, color = c.ink, style, center, lines, ...props }: any) {
+export function T({ children, s = 15, w = 400, color = c.ink, style, center, lines, ...props }: any) {
   return (
     <Text
       {...props}
@@ -143,11 +157,12 @@ export function Muted({ children, ...rest }: any) {
   )
 }
 export function Hit({ onPress, children, style, disabled, label, ...props }: any) {
+  if (!onPress) return <View style={style}>{children}</View>
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
-      disabled={disabled || !onPress}
+      disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [
         style,
@@ -160,11 +175,21 @@ export function Hit({ onPress, children, style, disabled, label, ...props }: any
     </Pressable>
   )
 }
-export function IconBtn({ icon: I, onPress, label, tone = c.blue, bg = c.light, size = 42, style }: any) {
+export function IconBtn({
+  icon: I,
+  onPress,
+  label,
+  disabled,
+  tone = c.blue,
+  bg = c.light,
+  size = 42,
+  style,
+}: any) {
   return (
     <Hit
       label={label}
       onPress={onPress}
+      disabled={disabled}
       hitSlop={5}
       style={[
         {
@@ -204,7 +229,7 @@ export function Btn({ children, onPress, icon: I, kind = 'primary', small, style
           ...row,
           justifyContent: 'center',
           gap: 7,
-          minHeight: small ? 40 : 51,
+          minHeight: small ? 48 : 53,
           borderRadius: small ? 13 : 16,
           paddingVertical: 10,
           paddingHorizontal: small ? 12 : 16,
@@ -222,7 +247,7 @@ export function Btn({ children, onPress, icon: I, kind = 'primary', small, style
 }
 export function Link({ children, onPress, color = c.blue }: any) {
   return (
-    <Hit onPress={onPress} hitSlop={8}>
+    <Hit onPress={onPress} hitSlop={8} style={{ minHeight: 32, justifyContent: 'center' }}>
       <T color={color} w={600} s={13}>
         {children}
       </T>
@@ -235,13 +260,12 @@ export function Card({ children, onPress, style }: any) {
       style={[
         {
           backgroundColor: 'white',
-          borderRadius: 20,
+          borderRadius: 16,
           padding: 16,
           gap: 12,
           borderWidth: 1,
-          borderColor: '#E5EEF5',
+          borderColor: '#DDE8E9',
         },
-        shadow,
         style,
       ]}
     >
@@ -253,7 +277,7 @@ export function Card({ children, onPress, style }: any) {
 export function Section({ children, action, onPress }: any) {
   return (
     <View style={[row, { marginTop: 6 }]}>
-      <T w={700} s={17} style={flex}>
+      <T w={700} s={19} style={flex}>
         {children}
       </T>
       {action && <Link onPress={onPress}>{action}</Link>}
@@ -267,6 +291,7 @@ export function Field({
   placeholder,
   secret,
   multi,
+  compact,
   icon: I,
   keyboardType,
   autoFocus,
@@ -301,13 +326,13 @@ export function Field({
           multiline={multi}
           placeholder={placeholder}
           keyboardType={keyboardType}
-          placeholderTextColor="#74869B"
+          placeholderTextColor="#627880"
           autoFocus={autoFocus}
           autoCapitalize="none"
           style={{
             flex: 1,
             color: c.ink,
-            minHeight: multi ? 102 : 50,
+            minHeight: multi && !compact ? 102 : 50,
             fontFamily: 'Be400',
             fontSize: 15,
             textAlignVertical: multi ? 'top' : 'center',
@@ -387,7 +412,7 @@ export function Chip({ on, children, onPress, disabled, style }: any) {
           borderRadius: 24,
           paddingHorizontal: 15,
           paddingVertical: 10,
-          minHeight: 41,
+          minHeight: 48,
           justifyContent: 'center',
         },
         style,
@@ -469,7 +494,8 @@ export function Avatar({ photo, size = 54, name, square }: any) {
             .split(' ')
             .slice(-2)
             .map((w: string) => w[0])
-            .join('')}
+            .join('')
+            .toLocaleUpperCase('vi')}
         </T>
       ) : (
         <UserRound color={c.blue} />
@@ -517,7 +543,27 @@ export function BellBtn() {
 export function Brand({ light = false }: any) {
   return (
     <View style={[row, { gap: 7 }]}>
-      <HeartPulse color={light ? '#4DE1D2' : c.blue} size={27} strokeWidth={2.4} />
+      <View style={{ width: 30, height: 30, alignItems: 'center', justifyContent: 'center' }}>
+        <View
+          style={{
+            position: 'absolute',
+            width: 11,
+            height: 30,
+            borderRadius: 4,
+            backgroundColor: light ? '#A5F2D1' : c.blue,
+          }}
+        />
+        <View
+          style={{
+            position: 'absolute',
+            width: 30,
+            height: 11,
+            borderRadius: 4,
+            backgroundColor: light ? '#A5F2D1' : c.blue,
+          }}
+        />
+        <Activity color={light ? c.navy : c.white} size={21} strokeWidth={2.1} style={{ zIndex: 1 }} />
+      </View>
       <T color={light ? 'white' : c.navy} w={800} s={20}>
         MediCare
         <T s={20} w={800} color={light ? '#54DEDA' : c.aqua}>
@@ -531,7 +577,7 @@ export function Hero({ children, style }: any) {
   const { top } = useSafeAreaInsets()
   return (
     <LinearGradient
-      colors={['#082748', '#093E65', '#006D91']}
+      colors={['#0D3344', '#08484F', '#00685E']}
       start={{ x: 0, y: 0 }}
       end={{ x: 1, y: 1 }}
       style={[
@@ -555,7 +601,7 @@ export function Hero({ children, style }: any) {
           right: -68,
           width: 224,
           height: 224,
-          backgroundColor: '#06B7D53D',
+          backgroundColor: '#84E6C525',
           borderRadius: 130,
         }}
       />
@@ -563,13 +609,25 @@ export function Hero({ children, style }: any) {
     </LinearGradient>
   )
 }
-export function Page({ children, title, root = false, hero, action, footer, plain = false, scrollRef }: any) {
-  const { back, refresh, data } = useApp(),
+export function Page({
+  children,
+  title,
+  root = false,
+  hero,
+  action,
+  footer,
+  plain = false,
+  scrollRef,
+}: any) {
+  const { back, refresh, data, screen, memory } = useApp(),
     { top, bottom } = useSafeAreaInsets()
+  const ownScroll = React.useRef<ScrollView>(null)
+  const restoreY = React.useRef(memory.scrollY || 0)
   const [pulling, set] = useState(false)
+  const bg = root || !title || plain || screen === 'book' ? c.white : c.bg
   return (
     <KeyboardAvoidingView
-      style={[flex, { backgroundColor: c.bg }]}
+      style={[flex, { backgroundColor: bg }]}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       {title && (
@@ -580,7 +638,7 @@ export function Page({ children, title, root = false, hero, action, footer, plai
               paddingHorizontal: 18,
               paddingTop: Math.max(top, 12) + 8,
               paddingBottom: 12,
-              backgroundColor: c.bg,
+              backgroundColor: bg,
             },
           ]}
         >
@@ -592,7 +650,17 @@ export function Page({ children, title, root = false, hero, action, footer, plai
         </View>
       )}
       <ScrollView
-        ref={scrollRef}
+        ref={scrollRef || ownScroll}
+        onScroll={(e) => {
+          memory.scrollY = e.nativeEvent.contentOffset.y
+        }}
+        scrollEventThrottle={80}
+        onContentSizeChange={() => {
+          if (restoreY.current && !scrollRef) {
+            ownScroll.current?.scrollTo({ y: restoreY.current, animated: false })
+            restoreY.current = 0
+          }
+        }}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ flexGrow: 1 }}
@@ -615,8 +683,8 @@ export function Page({ children, title, root = false, hero, action, footer, plai
         {hero}
         <View
           style={{
-            paddingHorizontal: plain ? 0 : 19,
-            paddingTop: plain ? 0 : hero ? 18 : title ? 6 : top + 20,
+            paddingHorizontal: plain ? 0 : 20,
+            paddingTop: plain ? 0 : hero ? 18 : title ? 6 : top + 16,
             paddingBottom: plain ? 0 : root ? 20 : bottom + 24,
             gap: 14,
             flexGrow: 1,
@@ -655,9 +723,12 @@ export function DoctorCard({ d, onPress }: any) {
         <T w={700} s={15}>
           BS. {d.name}
         </T>
-        <Muted s={12}>
+        <Muted s={13}>
           {d.specialty_name} · {d.years} năm kinh nghiệm
         </Muted>
+        <T w={600} color={c.ink}>
+          {cash(d.fee)} · BV Đà Nẵng
+        </T>
         <View style={[row, { gap: 5, flexWrap: 'wrap' }]}>
           <Star color="#F69D14" fill="#F69D14" size={14} />
           <T w={700} s={12}>
@@ -669,8 +740,8 @@ export function DoctorCard({ d, onPress }: any) {
               ? 'Đang ẩn'
               : first
                 ? first.day === data.day
-                  ? 'Còn lịch hôm nay'
-                  : 'Còn lịch ' + date(first.day).slice(0, 5)
+                  ? first.hour + ' hôm nay'
+                  : first.hour + ' · ' + date(first.day).slice(0, 5)
                 : 'Đã kín lịch'}
           </T>
         </View>
@@ -697,6 +768,11 @@ export function Visit({ a, actions = true }: any) {
           <Avatar photo={patient ? d?.photo : null} name={a.patient_name} size={43} />
           <View style={flex}>
             <T w={700}>{patient ? 'BS. ' + a.doctor_name : a.patient_name}</T>
+            {patient && a.family_id && (
+              <T color={c.teal} w={600} s={13}>
+                Khám cho {a.patient_name}
+              </T>
+            )}
             <Muted s={12} lines={2}>
               {patient
                 ? (d?.specialty_name || 'Khám trực tiếp') + ' · BV Đà Nẵng'

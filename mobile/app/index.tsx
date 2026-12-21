@@ -1,5 +1,13 @@
 import React, { useState, useEffect, useRef } from 'react'
-import { View, BackHandler, ActivityIndicator, Platform, AppState, Animated, StatusBar } from 'react-native'
+import {
+  View,
+  BackHandler,
+  ActivityIndicator,
+  Platform,
+  AppState,
+  Animated,
+  StatusBar,
+} from 'react-native'
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
 import { useFonts } from 'expo-font'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -113,17 +121,28 @@ function Route({ s }: { s: string }) {
 function App() {
   const [loaded, error] = useFonts(fonts)
   const [token, setToken] = useState<string | null>(null),
-    [stack, setStack] = useState<{ name: string; p: Row }[]>([{ name: 'start', p: {} }])
+    [stack, setStack] = useState<{ name: string; p: Row; memory: Row }[]>([
+      { name: 'start', p: {}, memory: {} },
+    ])
   const [busy, B] = useState(false),
     [note, N] = useState('')
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null),
     running = useRef(false),
     fade = useRef(new Animated.Value(1)).current
   const { bottom, top } = useSafeAreaInsets()
-  const { name: screen, p } = stack[stack.length - 1]
-  const go: Nav = (name, p = {}, replace = false) =>
-    setStack((prev) => [...(replace ? prev.slice(0, -1) : prev), { name, p }])
-  const tab: Nav = (name, p = {}) => setStack([{ name, p }])
+  const { name: screen, p, memory } = stack[stack.length - 1]
+  const [leavingPay, setLeavingPay] = useState(false)
+  const go: Nav = (name, p = {}, replace = false) => {
+    setStack((prev) => {
+      const route = prev.at(-1)
+      const history = replace ? prev.slice(0, -1) : [...prev]
+      // Commit the draft only when advancing. Popping review restores this exact screen.
+      if (route?.name === 'book' && name === 'review')
+        history[history.length - 1] = { name: 'book', p, memory: route.memory }
+      return [...history, { name, p, memory: {} }]
+    })
+  }
+  const tab: Nav = (name, p = {}) => setStack([{ name, p, memory: {} }])
   const toast = (msg: string) => {
     N(msg)
     if (timer.current) clearTimeout(timer.current)
@@ -142,6 +161,7 @@ function App() {
   })
   const enter = async (key: string) => {
     client.clear()
+    setLeavingPay(false)
     setToken(key)
     tab(key ? 'home' : 'login')
     await save('session', key)
@@ -171,7 +191,20 @@ function App() {
     }
   }
   function back() {
-    if (screen === 'pay' && p.id) run('release', { id: p.id })
+    if (screen === 'pay') {
+      if (leavingPay) {
+        setLeavingPay(false)
+        return
+      }
+      if (data?.appointments.some((a) => a.id === p.id && a.status === 'held')) {
+        setLeavingPay(true)
+        return
+      }
+      if (stack.at(-2)?.name === 'book') {
+        setStack((x) => x.slice(0, -1))
+        return
+      }
+    }
     if (['paid', 'confirmed', 'pay', 'thanks'].includes(screen)) {
       tab(screen === 'thanks' ? 'home' : 'visits')
       return
@@ -234,12 +267,12 @@ function App() {
   const nav = tabs[data?.me.role || 'patient']
   const root = !!data && nav.some((x) => x[0] === screen)
   const dark =
-    screen === 'home' || (!token && ['login', 'start', 'intro1', 'intro2', 'intro3'].includes(screen))
+    screen === 'doctor' || (!token && ['login', 'start', 'intro1', 'intro2', 'intro3'].includes(screen))
   return (
     <Context.Provider
-      value={{ data: data!, screen, p, go, tab, back, run, refresh: refetch, toast, busy, logout }}
+      value={{ data: data!, screen, memory, p, go, tab, back, run, refresh: refetch, toast, busy, logout }}
     >
-      <View style={{ flex: 1, alignItems: 'center', backgroundColor: '#DBE9F3' }}>
+      <View style={{ flex: 1, alignItems: 'center', backgroundColor: '#E1EEED' }}>
         <View style={{ flex: 1, width: '100%', maxWidth: 520, backgroundColor: c.bg }}>
           <StatusBar barStyle={dark ? 'light-content' : 'dark-content'} />
           <Animated.View style={[flex, { opacity: fade }]} key={screen + stack.length}>
@@ -285,16 +318,28 @@ function App() {
                     key={k}
                     onPress={() => tab(k)}
                     accessibilityState={{ selected: on }}
-                    style={{ alignItems: 'center', flex: 1, gap: 3 }}
+                    style={{ alignItems: 'center', flex: 1, gap: 4 }}
                   >
                     <View
                       style={{
                         borderRadius: 23,
-                        paddingVertical: 6,
-                        paddingHorizontal: 14,
-                        backgroundColor: on ? c.light : 'transparent',
+                        paddingVertical: 5,
+                        paddingHorizontal: 8,
                       }}
                     >
+                      {on && (
+                        <View
+                          style={{
+                            position: 'absolute',
+                            top: -9,
+                            left: 0,
+                            right: 0,
+                            height: 3,
+                            borderRadius: 2,
+                            backgroundColor: c.blue,
+                          }}
+                        />
+                      )}
                       <I color={on ? c.blue : c.muted} size={21} strokeWidth={on ? 2.4 : 1.8} />
                     </View>
                     <T s={11} center color={on ? c.blue : c.muted} w={on ? 700 : 500}>
@@ -303,6 +348,60 @@ function App() {
                   </Hit>
                 )
               })}
+            </View>
+          )}
+          {leavingPay && screen === 'pay' && (
+            <View
+              style={{
+                position: 'absolute',
+                inset: 0,
+                justifyContent: 'flex-end',
+                backgroundColor: '#102F3B66',
+              }}
+            >
+              <View
+                accessibilityViewIsModal
+                style={{
+                  backgroundColor: 'white',
+                  padding: 22,
+                  paddingBottom: bottom + 22,
+                  borderTopLeftRadius: 24,
+                  borderTopRightRadius: 24,
+                  gap: 14,
+                }}
+              >
+                <T w={700} s={21}>
+                  Quay lại chọn giờ?
+                </T>
+                <T>Giờ đang giữ sẽ được trả lại. Bạn vẫn có thể sửa thông tin trước khi đặt lại.</T>
+                <Btn
+                  onPress={async () => {
+                    const held = data?.appointments.find((a) => a.id === p.id && a.status === 'held')
+                    if (held && !(await run('release', { id: p.id }))) return
+                    setLeavingPay(false)
+                    if (stack.at(-2)?.name === 'book') setStack((x) => x.slice(0, -1))
+                    else if (held)
+                      go(
+                        'book',
+                        {
+                          id: held.doctor,
+                          slot: held.slot,
+                          day: held.day,
+                          patient: held.patient,
+                          family: held.family_id,
+                          sym: held.symptoms,
+                        },
+                        true,
+                      )
+                    else tab('visits')
+                  }}
+                >
+                  Trả chỗ và sửa lịch
+                </Btn>
+                <Btn kind="light" onPress={() => setLeavingPay(false)}>
+                  Ở lại thanh toán
+                </Btn>
+              </View>
             </View>
           )}
           {note || (err && data) ? (

@@ -1,3 +1,4 @@
+import { canComplete } from './schedule'
 import React, { useState, useRef, useEffect } from 'react'
 import { View, ScrollView, Platform } from 'react-native'
 import * as DocumentPicker from 'expo-document-picker'
@@ -107,7 +108,9 @@ function Chat() {
         <IconBtn
           label="Gọi video"
           icon={Video}
-          onPress={() => (messages.length ? go('video', p) : toast('Gửi tin nhắn đầu tiên trước khi gọi.'))}
+          onPress={() =>
+            messages.length ? go('video', p) : toast('Gửi tin nhắn đầu tiên trước khi gọi.')
+          }
         />
       }
       footer={
@@ -247,6 +250,24 @@ export function Clinic() {
       </Page>
     )
   }
+  const dependents = [
+    ...new Map(
+      visits
+        .filter((v) => v.family_id)
+        .map((v) => [
+          v.family_id,
+          {
+            family: v.family_id,
+            id: v.patient,
+            name: v.patient_name,
+            phone: 'Người thân',
+            active: true,
+            info: {} as Row,
+          },
+        ]),
+    ).values(),
+  ]
+  const profiles: Row[] = doc ? [...d.patients, ...dependents] : d.patients
   if (s === 'patients')
     return (
       <Page root title={doc ? 'Bệnh nhân của tôi' : 'Bệnh nhân'}>
@@ -256,7 +277,7 @@ export function Clinic() {
           value={filter}
           set={F}
         />
-        {d.patients
+        {profiles
           .filter(
             (x) =>
               match([x.name, x.phone, 'HS-' + x.id], q) &&
@@ -265,27 +286,32 @@ export function Clinic() {
                   ? visits.some(
                       (v) =>
                         v.patient === x.id &&
+                        (v.family_id || 0) === (x.family || 0) &&
                         v.status === (filter === 'Đang khám' ? 'confirmed' : 'completed'),
                     )
                   : x.active === (filter === 'Hoạt động'))),
           )
           .map((x) => (
-            <Card key={x.id} onPress={() => go('patient', { id: x.id })} style={row}>
+            <Card
+              key={x.id + '-' + x.family}
+              onPress={() => go('patient', { id: x.id, family: x.family })}
+              style={row}
+            >
               <Avatar name={x.name} />
               <View style={flex}>
                 <T w={700}>{x.name}</T>
                 <Muted>
-                  HS-{x.id} · {x.phone}
+                  {x.family ? 'GD-' + x.family : 'HS-' + x.id} · {x.phone}
                 </Muted>
               </View>
               {!x.active && <Pill color={c.red}>Bị khóa</Pill>}
             </Card>
           ))}
-        {!d.patients.length && <Empty>Chưa có bệnh nhân.</Empty>}
+        {!profiles.length && <Empty>Chưa có bệnh nhân.</Empty>}
       </Page>
     )
   if (s === 'patient') {
-    const x = byId(d.patients, p.id)
+    const x = profiles.find((x) => x.id === p.id && (x.family || 0) === (p.family || 0))
     if (!x)
       return (
         <Page title="Hồ sơ">
@@ -301,11 +327,13 @@ export function Clinic() {
               {x.name}
             </T>
             <Muted>
-              HS-{x.id} · {x.phone}
+              {x.family ? 'GD-' + x.family : 'HS-' + x.id} · {x.phone}
             </Muted>
           </View>
         </Card>
-        {doc ? (
+        {doc && x.family ? (
+          <Muted>Hồ sơ người thân. Lịch sử bên dưới chỉ gồm các lần khám của {x.name}.</Muted>
+        ) : doc ? (
           <>
             <Card>
               <KV k="Ngày sinh" v={x.info.dob} />
@@ -337,7 +365,12 @@ export function Clinic() {
         )}
         <Section>Lịch sử khám</Section>
         {d.appointments
-          .filter((a) => a.patient === x.id && !['expired', 'held'].includes(a.status))
+          .filter(
+            (a) =>
+              a.patient === x.id &&
+              (!doc || (a.family_id || 0) === (x.family || 0)) &&
+              !['expired', 'held'].includes(a.status),
+          )
           .map((a) => (
             <Visit key={a.id} a={a} />
           ))}
@@ -356,19 +389,50 @@ export function Clinic() {
             </T>
           </View>
           <Muted>
-            Trích câu quan trọng từ lý do khám và tối đa ba lần khám gần nhất do bạn phụ trách. Không gửi dữ
-            liệu ra ngoài.
+            Trích câu quan trọng từ lý do khám và tối đa ba lần khám gần nhất do bạn phụ trách. Không gửi
+            dữ liệu ra ngoài.
           </Muted>
         </Card>
-        <Section>Chọn lịch</Section>
-        <Chips
-          options={visits.map((v) => ({ id: v.id, name: v.patient_name + ' · ' + date(v.day) }))}
-          value={selected}
-          set={(v: number) => {
-            S(v)
-            U(undefined)
-          }}
-        />
+        {p.id && a ? (
+          <Card>
+            <T w={600} s={17}>
+              {a.patient_name}
+            </T>
+            <Muted>
+              MC-{a.id} · {a.hour} · {date(a.day)}
+            </Muted>
+          </Card>
+        ) : (
+          <>
+            <Section>Chọn lịch</Section>
+            <SearchBox value={q} set={Q} placeholder="Tên người khám, mã lịch" />
+            {visits
+              .filter((v) => match([v.patient_name, 'MC-' + v.id], q))
+              .map((v) => (
+                <Hit
+                  key={v.id}
+                  onPress={() => {
+                    S(v.id)
+                    U(undefined)
+                  }}
+                  style={{
+                    padding: 14,
+                    gap: 4,
+                    borderRadius: 14,
+                    backgroundColor: v.id === selected ? c.light : 'white',
+                  }}
+                >
+                  <T w={600}>
+                    {v.patient_name}
+                    {v.id === selected ? '  ✓' : ''}
+                  </T>
+                  <Muted>
+                    {v.hour} · {date(v.day)} · MC-{v.id}
+                  </Muted>
+                </Hit>
+              ))}
+          </>
+        )}
         <Btn disabled={!a} onPress={async () => U(await run('summary', { id: selected }))}>
           Tóm tắt hồ sơ
         </Btn>
@@ -384,7 +448,7 @@ export function Clinic() {
             ))}
           </Card>
         )}
-        {a?.status === 'confirmed' && (
+        {a && canComplete(a, d) && (
           <Btn kind="light" onPress={() => go('exam', { id: selected })}>
             Viết ghi chú sau khám
           </Btn>
@@ -393,7 +457,7 @@ export function Clinic() {
     )
   }
   const a = byId(visits, p.id)
-  if (!a)
+  if (!a || !canComplete(a, d))
     return (
       <Page title="Khám bệnh">
         <Empty>Lịch khám chưa đủ điều kiện.</Empty>
@@ -419,7 +483,11 @@ export function Clinic() {
               title={x.name}
               sub={x.dose}
               end={
-                <IconBtn icon={Trash2} label="Xóa thuốc" onPress={() => G(drugs.filter((_, k) => k !== i))} />
+                <IconBtn
+                  icon={Trash2}
+                  label="Xóa thuốc"
+                  onPress={() => G(drugs.filter((_, k) => k !== i))}
+                />
               }
             />
           </Card>

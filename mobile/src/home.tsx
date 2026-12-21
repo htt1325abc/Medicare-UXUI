@@ -1,19 +1,18 @@
+import { periods, periodFor } from './schedule'
 import React, { useState } from 'react'
-import { View, Image, ScrollView } from 'react-native'
+import { View, useWindowDimensions, ScrollView } from 'react-native'
 import { LinearGradient } from 'expo-linear-gradient'
+import Svg, { Path } from 'react-native-svg'
 import {
   ArrowRight,
   CalendarDays,
   CalendarPlus,
   MessageCircle,
-  FolderHeart,
   FileCheck2,
   Stethoscope,
   Baby,
   HeartPulse,
-  LayoutGrid,
   Search,
-  SlidersHorizontal,
   ChevronRight,
   Hospital,
   Newspaper,
@@ -21,13 +20,18 @@ import {
   Users,
   Activity,
   Wallet,
-  ChartNoAxesCombined,
-  ClipboardList,
   CalendarCheck2,
   Sparkles,
+  MapPin,
+  CircleCheck,
+  Pill as Medicine,
+  Flower2,
+  ChevronLeft,
+  ChevronDown,
 } from 'lucide-react-native'
 import {
   useApp,
+  useScreenValue,
   c,
   row,
   flex,
@@ -35,383 +39,787 @@ import {
   Hit,
   T,
   Page,
-  Hero,
   BellBtn,
   Avatar,
   Card,
   Btn,
   DoctorCard,
   Section,
-  Visit,
   Empty,
   Menu,
   IconBtn,
   Link,
   SearchBox,
   Chips,
-  Pill,
   cash,
   match,
   date,
   byId,
-  shadow,
-  photos,
+  later,
+  weekday,
+  Brand,
+  Row,
+  State,
+  status,
 } from './ui'
-export const icons = [Stethoscope, Baby, Activity, HeartPulse, Hospital, Users, Activity, Stethoscope]
-function Quick({ items, boxed = false }: any) {
+import { atOrAfter, byTime, chartSeries, collectible, nextVisit, opening } from './schedule'
+export const icons = [Stethoscope, Baby, Flower2, HeartPulse, Hospital, Users, Activity, Stethoscope]
+const mint = '#A5F2D1',
+  gold = '#FFF2D5'
+const rule = { height: 1, backgroundColor: c.line }
+const fullDay = (d: string) =>
+  ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'][new Date(d).getUTCDay()]
+const shortName = (name: string) => name.trim().split(/\s+/).slice(-2).join(' ')
+const titleStyle = { letterSpacing: -0.8 }
+function Label({ children, color = c.blue }: any) {
   return (
-    <View style={[row, { alignItems: 'stretch', gap: 8 }]}>
-      {items.map(([label, I, onPress]: any, i: number) => (
-        <Hit
-          key={label}
-          onPress={onPress}
-          style={[
-            { flex: 1, alignItems: 'center', gap: 8 },
-            boxed && { borderRadius: 17, backgroundColor: 'white', paddingVertical: 12, ...shadow },
-          ]}
-        >
+    <T s={12} w={700} color={color} style={{ letterSpacing: 1 }}>
+      {children}
+    </T>
+  )
+}
+function Quick({ items }: { items: [string, any, () => void][] }) {
+  return (
+    <View style={[row, { gap: 4, alignItems: 'flex-start' }]}>
+      {items.map(([title, I, fn]) => (
+        <Hit key={title} onPress={fn} style={[flex, { alignItems: 'center', gap: 9 }]}>
           <View
             style={{
-              width: boxed ? 37 : 50,
-              height: boxed ? 34 : 50,
-              backgroundColor: boxed ? 'white' : [c.light, '#E0F7F2', '#EEEAFE', '#FFF0DC'][i],
-              borderRadius: 17,
-              justifyContent: 'center',
+              width: 54,
+              height: 54,
               alignItems: 'center',
+              justifyContent: 'center',
+              backgroundColor: c.light,
+              borderRadius: 17,
             }}
           >
-            <I
-              color={boxed ? c.blue : [c.blue, c.teal, '#7360C2', '#C7750D'][i]}
-              size={boxed ? 24 : 25}
-              strokeWidth={1.9}
-            />
+            <I size={25} color={c.blue} strokeWidth={1.8} />
           </View>
-          <T s={12} w={600} center>
-            {label}
+          <T s={13} center w={500}>
+            {title}
           </T>
         </Hit>
       ))}
     </View>
   )
 }
-export function Home() {
-  const { data: d, go, tab } = useApp(),
-    { me, appointments, day } = d
-  const list = appointments
-    .filter((a) => !['held', 'expired', 'cancelled', 'rejected', 'completed'].includes(a.status))
-    .sort((a, b) => (a.day + a.hour).localeCompare(b.day + b.hour))
-  const next = list.find((a) => a.day > day || (a.day === day && a.hour >= d.clock)),
-    admin = me.role === 'admin',
-    today = list.filter((a) => a.day === day),
-    pending = list.filter((a) => a.status === 'pending')
-  const pick = d.doctors.filter((x) => x.visible).sort((a, b) => Number(b.id === 4) - Number(a.id === 4))
-  const greeting = (
-    <View style={row}>
-      <Hit onPress={() => tab('account')}>
-        <Avatar
-          photo={me.role === 'patient' ? 7 : admin ? null : byId(d.doctors, me.id)?.photo}
-          name={me.name}
-          size={43}
-        />
-      </Hit>
-      <View style={flex}>
-        <T w={700} s={16} color="white" lines={2}>
-          {admin ? 'Xin chào, ' + me.name : me.role === 'doctor' ? 'BS. ' + me.name : 'Xin chào, ' + me.name}
-        </T>
-        <T s={12} color="#CFE7F6">
-          {admin
-            ? 'Tổng quan · ' + date(day)
-            : me.role === 'doctor'
-              ? 'Bệnh viện Đà Nẵng'
-              : 'Hôm nay bạn thấy thế nào?'}
-        </T>
-      </View>
-      <BellBtn />
-    </View>
-  )
-  if (me.role === 'patient')
-    return (
-      <Page
-        root
-        hero={
-          <View style={{ marginBottom: 16 }}>
-            <Hero style={{ paddingBottom: 0, gap: 14 }}>
-              {greeting}
-              <View style={{ height: 151, justifyContent: 'flex-start' }}>
-                <Image
-                  source={photos[2]}
-                  resizeMode="cover"
-                  style={{
-                    position: 'absolute',
-                    right: -22,
-                    top: 0,
-                    width: '57%',
-                    height: 165,
-                    borderTopLeftRadius: 82,
-                  }}
-                />
-                <LinearGradient
-                  colors={['#09395800', '#093958', '#093958DD', '#09395800']}
-                  start={{ x: 0, y: 0.5 }}
-                  end={{ x: 1, y: 0.5 }}
-                  style={{ position: 'absolute', top: 0, right: '20%', bottom: 0, width: '39%' }}
-                />
-                <View style={{ width: '65%', gap: 12, paddingTop: 4 }}>
-                  <T s={22} color="white" w={800}>
-                    Khám đúng khoa,{String.fromCharCode(10)}an tâm mỗi ngày
-                  </T>
-                  <Hit
-                    onPress={() => go('specialties')}
-                    style={[
-                      row,
-                      {
-                        alignSelf: 'flex-start',
-                        gap: 7,
-                        borderRadius: 24,
-                        paddingVertical: 8,
-                        paddingHorizontal: 14,
-                        backgroundColor: '#B3F3E5',
-                      },
-                    ]}
-                  >
-                    <T w={700} s={13} color={c.navy}>
-                      Đặt lịch ngay
-                    </T>
-                    <ArrowRight size={16} color={c.navy} />
-                  </Hit>
-                </View>
-              </View>
-            </Hero>
-            <Hit
-              onPress={() => go('search')}
-              style={[
-                row,
-                shadow,
-                {
-                  position: 'absolute',
-                  bottom: -28,
-                  marginHorizontal: 19,
-                  left: 0,
-                  right: 0,
-                  paddingHorizontal: 16,
-                  minHeight: 56,
-                  borderRadius: 18,
-                  backgroundColor: 'white',
-                },
-              ]}
-            >
-              <Search size={21} color={c.blue} />
-              <Muted style={flex}>Tìm bác sĩ, chuyên khoa, bệnh viện</Muted>
-              <SlidersHorizontal size={19} color={c.blue} />
-            </Hit>
-          </View>
-        }
-      >
-        <Section>Dịch vụ nhanh</Section>
-        <Quick
-          items={[
-            ['Đặt lịch', CalendarPlus, () => go('specialties')],
-            ['Tư vấn', MessageCircle, () => tab('consult')],
-            ['Hồ sơ', FolderHeart, () => tab('health')],
-            ['Kết quả', FileCheck2, () => go('results')],
-          ]}
-        />
-        {next && (
-          <>
-            <Section action="Tất cả" onPress={() => tab('visits')}>
-              Lịch sắp tới
-            </Section>
-            <Hit onPress={() => go('detail', { id: next.id })}>
-              <LinearGradient
-                colors={['#0A5889', '#007F96']}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={[row, { borderRadius: 19, padding: 15, gap: 13 }]}
-              >
-                <View
-                  style={{ width: 53, backgroundColor: '#FFFFFF22', borderRadius: 14, paddingVertical: 6 }}
-                >
-                  <T center w={700} color="white" s={21}>
-                    {next.day.slice(8)}
-                  </T>
-                  <T center color="white" s={11}>
-                    Thg {next.day.slice(5, 7)}
-                  </T>
-                </View>
-                <View style={[flex, { gap: 4 }]}>
-                  <T w={700} color="white">
-                    BS. {next.doctor_name}
-                  </T>
-                  <T s={12} color="#D8F7FC">
-                    {next.hour} · {next.status === 'pending' ? 'Chờ xác nhận' : 'Đã xác nhận'}
-                  </T>
-                </View>
-                <ChevronRight size={21} color="white" />
-              </LinearGradient>
-            </Hit>
-          </>
-        )}
-        <Section action="Xem thêm" onPress={() => go('specialties')}>
-          Chuyên khoa phổ biến
-        </Section>
-        <Quick
-          boxed
-          items={[
-            ...d.specialties
-              .slice(0, 3)
-              .map((x) => [x.name, icons[x.id - 1] || Stethoscope, () => go('search', { specialty: x.id })]),
-            ['Tất cả', LayoutGrid, () => go('specialties')],
-          ]}
-        />
-        <Section action="Xem tất cả" onPress={() => go('search')}>
-          Bác sĩ nổi bật
-        </Section>
-        {pick.slice(0, 3).map((x) => (
-          <DoctorCard key={x.id} d={x} />
-        ))}
-        <Card>
-          <Menu icon={Hospital} title="Bệnh viện liên kết" onPress={() => go('hospitals')} />
-          <Menu icon={Newspaper} title="Kiến thức sức khỏe" onPress={() => go('articles')} />
-        </Card>
-      </Page>
-    )
-  const stats = [
-    [today.length, 'Lịch hôm nay', () => tab('visits', { day })],
-    [pending.length, 'Chờ duyệt', () => tab('visits', { filter: 'pending' })],
-    admin
-      ? [d.doctors.filter((x) => x.visible).length, 'Bác sĩ', () => tab('doctors')]
-      : [d.messages.filter((x) => x.recipient === me.id).length, 'Tin nhận', () => tab('consult')],
-  ]
-  const permitted = me.info.level !== 'Lễ tân'
+function Ticket({ visit: a }: { visit: Row }) {
+  const { data: d, go } = useApp()
+  const doc = byId(d.doctors, a.doctor),
+    ok = a.status === 'confirmed'
+  const open = () => go('detail', { id: a.id })
+  const when = a.day === d.day ? 'Hôm nay' : a.day === later(d.day, 1) ? 'Ngày mai' : fullDay(a.day)
   return (
-    <Page
-      root
-      hero={
-        <Hero>
-          {greeting}
-          <View
-            style={[row, { backgroundColor: '#FFFFFF16', borderRadius: 20, paddingVertical: 18, gap: 0 }]}
-          >
-            {stats.map(([n, l, f], i) => (
-              <Hit
-                key={i}
-                style={{ flex: 1, borderLeftWidth: i ? 1 : 0, borderColor: '#FFFFFF33', gap: 4 }}
-                onPress={f}
-              >
-                <T center s={25} w={800} color={i === 1 ? '#FFD28F' : 'white'}>
-                  {n}
-                </T>
-                <T s={12} center color="white">
-                  {l}
-                </T>
-              </Hit>
-            ))}
-          </View>
-        </Hero>
-      }
+    <LinearGradient
+      colors={['#0D3344', '#005D5D']}
+      start={{ x: 0, y: 1 }}
+      end={{ x: 1, y: 0 }}
+      style={{ borderRadius: 23, overflow: 'hidden' }}
     >
-      {admin && permitted ? (
-        <>
-          <Section action="Báo cáo" onPress={() => go('report')}>
-            Hoạt động trong tuần
-          </Section>
-          <Chart />
-        </>
-      ) : !admin ? (
-        <>
-          <Section>Lịch khám tiếp theo</Section>
-          {next ? <Visit a={next} /> : <Empty>Chưa có lịch khám sắp tới</Empty>}
-        </>
-      ) : null}
-      <Quick
-        items={
-          admin
-            ? [
-                ['Bác sĩ', Users, () => tab('doctors')],
-                ['Lịch hẹn', CalendarDays, () => tab('visits')],
-                ['Bệnh nhân', FolderHeart, () => tab('patients')],
-                permitted
-                  ? ['Thu phí', Wallet, () => go('payments')]
-                  : ['Cài đặt', LayoutGrid, () => tab('account')],
-              ]
-            : [
-                ['Lịch khám', CalendarDays, () => tab('visits', { calendar: true })],
-                ['Ca làm', CalendarCheck2, () => go('schedule', { id: me.id })],
-                ['Hồ sơ', ClipboardList, () => tab('patients')],
-                ['Trợ lý AI', Sparkles, () => go('ai')],
-              ]
-        }
+      <View pointerEvents="none" style={{ position: 'absolute', top: 0, right: 0 }}>
+        <Svg width={175} height={191} viewBox="0 0 175 191">
+          {Array.from({ length: 23 }, (_, i) => (
+            <Path
+              key={i}
+              d={`M${i * 6} -26 Q${149 - i * 4} 29 ${111 + i * 3} 70 T222 ${159 + i * 4}`}
+              stroke={mint}
+              strokeWidth={0.85}
+              fill="none"
+              opacity={0.18}
+            />
+          ))}
+        </Svg>
+      </View>
+      <Hit onPress={open} style={{ padding: 20, paddingTop: 16, gap: 9 }}>
+        <View style={[row, { justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 }]}>
+          <Label color="#D0F6F1">{ok ? 'LỊCH KHÁM SẮP TỚI' : 'YÊU CẦU ĐẶT LỊCH'}</Label>
+          <View
+            style={[
+              row,
+              {
+                gap: 5,
+                backgroundColor: ok ? mint : gold,
+                borderRadius: 18,
+                paddingHorizontal: 10,
+                paddingVertical: 5,
+              },
+            ]}
+          >
+            {ok ? <CircleCheck size={16} color={c.ink} /> : <Clock3 size={16} color={c.orange} />}
+            <T s={12} w={600} color={ok ? c.ink : c.orange}>
+              {status[a.status]}
+            </T>
+          </View>
+        </View>
+        <View style={[row, { gap: 16, flexWrap: 'wrap' }]}>
+          <T s={40} w={700} color="white" style={{ letterSpacing: -1.5 }}>
+            {a.hour}
+          </T>
+          <View style={{ paddingLeft: 15, borderLeftWidth: 1, borderLeftColor: '#82BDB9' }}>
+            <T color="white" s={16} w={700}>
+              {when}
+            </T>
+            <T color="#D0F6F1" s={14}>
+              {weekday(a.day)} · {date(a.day)}
+            </T>
+          </View>
+        </View>
+        <View style={{ gap: 3 }}>
+          <T s={17} color="white" w={600}>
+            BS. {a.doctor_name}
+          </T>
+          <T s={14} color="#D0F6F1">
+            {doc?.specialty_name || 'Khám trực tiếp'} · Bệnh viện Đà Nẵng
+          </T>
+          {!!a.family_id && (
+            <T s={14} color={mint} w={600}>
+              Người khám · {a.patient_name}
+            </T>
+          )}
+        </View>
+      </Hit>
+      <View
+        style={{ marginHorizontal: 15, borderColor: '#7DB1B1', borderTopWidth: 1, borderStyle: 'dashed' }}
       />
-      <Section action="Xem tất cả" onPress={() => tab('visits', { filter: 'pending' })}>
-        Chờ xác nhận
-      </Section>
-      {pending.slice(0, 4).map((x) => (
-        <Visit a={x} key={x.id} />
+      {(['left', 'right'] as const).map((side) => (
+        <View
+          key={side}
+          style={{
+            position: 'absolute',
+            bottom: 45,
+            [side]: -8,
+            width: 16,
+            height: 16,
+            borderRadius: 8,
+            backgroundColor: 'white',
+          }}
+        />
       ))}
-      {!pending.length && <Empty>Đã xử lý hết yêu cầu.</Empty>}
-      <Section action="Xem lịch" onPress={() => tab('visits', { day })}>
-        Hôm nay · {date(day)}
+      <View
+        style={[
+          row,
+          { paddingHorizontal: 20, justifyContent: 'space-between', minHeight: 53, flexWrap: 'wrap' },
+        ]}
+      >
+        <Hit style={[row, { minHeight: 48, gap: 6 }]} onPress={() => go('map', { id: 0 })}>
+          <MapPin color={mint} size={18} />
+          <T w={600} s={14} color="white">
+            Chỉ đường
+          </T>
+        </Hit>
+        <Hit style={[row, { minHeight: 48 }]} onPress={open}>
+          <T color="white" s={14} w={600}>
+            {ok ? 'Xem lịch' : 'Xem yêu cầu'}
+          </T>
+          <ArrowRight color={mint} size={18} />
+        </Hit>
+      </View>
+    </LinearGradient>
+  )
+}
+function options(d: State) {
+  const map = new Map<number, Row[]>()
+  for (const s of d.slots)
+    if (opening(s, d)) {
+      const group = map.get(s.doctor) || []
+      if (group.length < 2 && (!group.length || s.day === group[0].day)) group.push(s)
+      map.set(s.doctor, group)
+    }
+  return map
+}
+function PatientHome() {
+  const { data: d, go, tab } = useApp()
+  const confirmed = nextVisit(d.appointments, d)
+  const pending = d.appointments.filter((a) => a.status === 'pending' && atOrAfter(a, d)).sort(byTime)
+  const visit = confirmed || pending[0],
+    free = options(d)
+  const doctors = d.doctors
+    .filter((x) => free.has(x.id))
+    .sort((a, b) => byTime(free.get(a.id)![0], free.get(b.id)![0]) || a.fee - b.fee)
+  const specialties = d.specialties.filter((x) => doctors.some((y) => y.specialty === x.id)).slice(0, 4)
+  const latest = d.results[0],
+    last = latest && byId(d.appointments, latest.appointment)
+  const shortcuts = (
+    <>
+      <Section>Tiện ích</Section>
+      <Quick
+        items={[
+          ['Kết quả', FileCheck2, () => go('results')],
+          ['Nhắc thuốc', Medicine, () => go('reminders')],
+          ['Gia đình', Users, () => go('family')],
+          ['Bệnh viện', Hospital, () => go('hospitals')],
+        ]}
+      />
+    </>
+  )
+  return (
+    <Page root>
+      <View style={[row, { justifyContent: 'space-between' }]}>
+        <Brand />
+        <BellBtn />
+      </View>
+      <View style={[row, { marginBottom: 6 }]}>
+        <View style={flex}>
+          <T s={28} w={700} style={titleStyle}>
+            Chào {shortName(d.me.name)}
+          </T>
+          <Muted s={15}>
+            {visit
+              ? fullDay(d.day) + ', ' + Number(d.day.slice(8)) + ' tháng ' + Number(d.day.slice(5, 7))
+              : 'Bạn muốn khám ở khoa nào?'}
+          </Muted>
+        </View>
+        <Hit label="Tài khoản cá nhân" onPress={() => tab('account')}>
+          <Avatar name={d.me.name} size={48} />
+        </Hit>
+      </View>
+      {visit && (
+        <>
+          <Ticket visit={visit} />
+          {confirmed && pending.length > 0 && (
+            <Link onPress={() => tab('visits', { filter: 'pending' })}>
+              {pending.length} yêu cầu chờ xác nhận →
+            </Link>
+          )}
+          <Btn icon={CalendarPlus} onPress={() => go('specialties')}>
+            Đặt lịch khám
+          </Btn>
+        </>
+      )}
+      <Hit
+        onPress={() => go('search')}
+        style={[
+          row,
+          {
+            minHeight: 52,
+            paddingHorizontal: 16,
+            borderRadius: 15,
+            borderWidth: 1,
+            borderColor: c.line,
+            backgroundColor: c.bg,
+          },
+        ]}
+      >
+        <Search color={c.muted} size={20} />
+        <Muted s={15} style={flex}>
+          Tìm bác sĩ, chuyên khoa
+        </Muted>
+      </Hit>
+      {visit && shortcuts}
+      {!visit && last && (
+        <Menu
+          icon={FileCheck2}
+          title={'Kết quả · ' + last.patient_name}
+          sub={date(last.day) + ' · BS. ' + last.doctor_name}
+          onPress={() => go('result', { id: last.id })}
+        />
+      )}
+      <Section action="Xem tất cả" onPress={() => go('specialties')}>
+        Chuyên khoa
       </Section>
-      {today.map((x) => (
-        <Visit a={x} key={x.id} actions={false} />
-      ))}
-      {!today.length && <Empty>Hôm nay chưa có lịch.</Empty>}
+      {specialties.length ? (
+        <Quick
+          items={specialties.map((x) => [
+            x.name,
+            icons[x.id - 1] || Stethoscope,
+            () => go('search', { specialty: x.id }),
+          ])}
+        />
+      ) : (
+        <Btn kind="light" onPress={() => go('specialties')}>
+          Tìm chuyên khoa
+        </Btn>
+      )}
+      <View style={[rule, { marginTop: 6 }]} />
+      <Section action="Xem tất cả" onPress={() => go('search')}>
+        Lịch trống gần nhất
+      </Section>
+      {doctors.slice(0, 3).map((x) => {
+        const hours = free.get(x.id)!
+        return (
+          <View
+            key={x.id}
+            style={{ gap: 12, borderBottomWidth: 1, borderColor: c.line, paddingBottom: 14 }}
+          >
+            <Hit onPress={() => go('doctor', { id: x.id })} style={row}>
+              <Avatar name={x.name} size={48} photo={x.photo} />
+              <View style={flex}>
+                <T w={600} s={16}>
+                  BS. {x.name}
+                </T>
+                <Muted s={14}>
+                  {x.specialty_name} · {cash(x.fee)}
+                </Muted>
+              </View>
+              <ChevronRight size={19} color={c.muted} />
+            </Hit>
+            <View style={row}>
+              <Muted s={14} style={flex}>
+                {hours[0].day === d.day ? 'Hôm nay' : date(hours[0].day).slice(0, 5)}
+              </Muted>
+              {hours.map((h) => (
+                <Btn
+                  key={h.id}
+                  kind="light"
+                  style={flex}
+                  onPress={() => go('book', { id: x.id, day: h.day, slot: h.id })}
+                >
+                  {h.hour}
+                </Btn>
+              ))}
+            </View>
+          </View>
+        )
+      })}
+      {!doctors.length && (
+        <Empty action="Xem bác sĩ" onPress={() => go('search')}>
+          Hiện chưa có giờ trống.
+        </Empty>
+      )}
+      {!visit && shortcuts}
+      <Menu title="Kiến thức sức khỏe" icon={Newspaper} onPress={() => go('articles')} />
     </Page>
   )
 }
-export function Chart({ days = 7 }: any) {
-  const { data: d } = useApp()
-  const dates = Array.from({ length: Math.min(days, 7) }, (_, i) =>
-    new Date(Date.parse(d.day) - (6 - i) * 86400000).toISOString().slice(0, 10),
-  )
-  const nums = dates.map(
-    (day) => d.appointments.filter((a) => a.day === day && !['expired', 'held'].includes(a.status)).length,
-  )
+function StaffHeader({ admin = false, day = '' }) {
+  const { data: d, tab } = useApp()
   return (
-    <Card>
-      <View style={row}>
+    <View style={row}>
+      <Hit onPress={() => tab('account')} style={[flex, { gap: 5 }]}>
+        <Label>{admin ? 'BỆNH VIỆN ĐÀ NẴNG' : ('BS. ' + d.me.name).toLocaleUpperCase('vi')}</Label>
+        <T s={25} w={700} style={titleStyle}>
+          {admin
+            ? 'Tổng quan'
+            : day === d.day
+              ? 'Lịch khám hôm nay'
+              : 'Lịch khám ' + date(day).slice(0, 5)}
+        </T>
+      </Hit>
+      <BellBtn />
+    </View>
+  )
+}
+// Keep all seven weekdays visible at normal scale. Allow horizontal scrolling with large text.
+export function Week({
+  day,
+  set,
+  min,
+  max,
+  marked,
+  count,
+}: {
+  day: string
+  set: (v: string) => void
+  min: string
+  max: string
+  marked: Set<string>
+  count?: string
+}) {
+  const start = later(day, -((new Date(day).getUTCDay() + 6) % 7))
+  const { width, fontScale } = useWindowDimensions()
+  const wide = fontScale > 1.1 || width < 378
+  const dates = Array.from({ length: 7 }, (_, i) => later(start, i))
+  const content = dates.map((x) => {
+    const on = day === x,
+      off = x < min || x > max
+    return (
+      <Hit
+        key={x}
+        disabled={off}
+        label={weekday(x) + ' ' + date(x) + (marked.has(x) ? ', có lịch' : '')}
+        accessibilityState={{ selected: on, disabled: off }}
+        onPress={() => set(x)}
+        style={{
+          ...(wide ? { width: 54 } : flex),
+          backgroundColor: on ? c.blue : 'white',
+          borderRadius: 15,
+          paddingVertical: 8,
+          alignItems: 'center',
+          gap: 3,
+        }}
+      >
+        <T s={12} w={500} color={on ? 'white' : c.muted}>
+          {weekday(x)}
+        </T>
+        <T s={17} w={700} color={on ? 'white' : c.ink}>
+          {x.slice(8)}
+        </T>
+        <View
+          style={{
+            height: 5,
+            width: 5,
+            borderRadius: 3,
+            backgroundColor: marked.has(x) ? (on ? mint : c.blue) : 'transparent',
+          }}
+        />
+      </Hit>
+    )
+  })
+  return (
+    <View style={{ gap: 5 }}>
+      <View style={[row, { gap: 3 }]}>
         <View style={flex}>
-          <Muted>Đã thu · 7 ngày qua</Muted>
-          <T w={800} s={22}>
-            {cash(
-              d.appointments
-                .filter((a) => dates.includes(a.day) && a.payment === 'paid')
-                .reduce((s, a) => s + a.fee, 0),
-            )}
+          <T w={600}>
+            Tháng {Number(day.slice(5, 7))}, {day.slice(0, 4)}
           </T>
+          {count && <Muted>{count}</Muted>}
         </View>
-        <ChartNoAxesCombined color={c.blue} size={28} />
+        <IconBtn
+          icon={ChevronLeft}
+          label="Tuần trước"
+          disabled={start <= min}
+          onPress={() => set(later(start, -1))}
+        />
+        <IconBtn
+          icon={ChevronRight}
+          label="Tuần sau"
+          disabled={later(start, 7) > max}
+          onPress={() => set(later(start, 7))}
+        />
       </View>
-      <View style={[row, { alignItems: 'flex-end' }]}>
-        {nums.map((n, i) => (
-          <View key={i} style={{ flex: 1, gap: 6, alignItems: 'center' }}>
-            <T w={600} s={12}>
+      {wide ? (
+        <ScrollView
+          key={start}
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentOffset={{ x: Math.max(0, dates.indexOf(day) - 3) * 56, y: 0 }}
+          contentContainerStyle={{ gap: 2 }}
+        >
+          {content}
+        </ScrollView>
+      ) : (
+        <View style={[row, { gap: 1 }]}>{content}</View>
+      )}
+    </View>
+  )
+}
+function DoctorHome() {
+  const { data: d, go, tab } = useApp()
+  const [selected, set] = useScreenValue('selectedDay', '')
+  const day = selected || d.day
+  const pending = d.appointments.filter((a) => a.status === 'pending')
+  const agenda = d.appointments.filter((a) => ['confirmed', 'completed'].includes(a.status)).sort(byTime)
+  const list = agenda.filter((a) => a.day === day)
+  const next = nextVisit(agenda, d)
+  const showNext = next && next.day !== day
+  return (
+    <Page root>
+      <StaffHeader day={day} />
+      <Week
+        day={day}
+        set={set}
+        min={later(d.day, -90)}
+        max={later(d.day, 90)}
+        marked={new Set(agenda.map((a) => a.day))}
+        count={(day === d.day ? 'Hôm nay' : date(day).slice(0, 5)) + ' · ' + list.length + ' lịch khám'}
+      />
+      <Hit
+        onPress={() => tab('visits', { filter: 'pending' })}
+        style={[
+          row,
+          { padding: 16, minHeight: 56, backgroundColor: pending.length ? gold : c.bg, borderRadius: 14 },
+        ]}
+      >
+        <Clock3 color={pending.length ? c.orange : c.muted} size={20} />
+        <T s={14} w={600} color={pending.length ? c.orange : c.muted} style={flex}>
+          {pending.length ? pending.length + ' yêu cầu chờ xác nhận' : 'Không có yêu cầu chờ duyệt'}
+        </T>
+        <ChevronRight color={c.orange} size={18} />
+      </Hit>
+      {showNext && (
+        <Menu
+          icon={CalendarDays}
+          title={'Ca tiếp theo · ' + next.hour + ' ngày ' + date(next.day).slice(0, 5)}
+          sub={next.patient_name}
+          onPress={() => go('detail', { id: next.id })}
+        />
+      )}
+      {!list.length && (
+        <Empty
+          action={day === d.day ? 'Xem lịch làm việc' : 'Về hôm nay'}
+          onPress={() => (day === d.day ? go('schedule', { id: d.me.id }) : set(''))}
+        >
+          Chưa có ca được xác nhận trong ngày này.
+        </Empty>
+      )}
+      {periods.map((name, i) => {
+        const group = list.filter((a) => periodFor(a.hour) === i)
+        if (!group.length) return null
+        return (
+          <View key={name} style={{ gap: 12 }}>
+            <Section action="Xem cả ngày" onPress={() => tab('visits', { day })}>
+              {name}
+            </Section>
+            {group.map((a) => {
+              const highlight = next?.id === a.id
+              const open = () => go('detail', { id: a.id })
+              return (
+                <View key={a.id} style={[row, { gap: 8, alignItems: 'flex-start' }]}>
+                  <T s={14} w={600} color={highlight ? c.blue : c.muted} style={{ marginTop: 13 }}>
+                    {a.hour}
+                  </T>
+                  <View style={{ alignItems: 'center', alignSelf: 'stretch' }}>
+                    <View style={{ width: 1, backgroundColor: c.line, height: 18 }} />
+                    <View
+                      style={{
+                        width: 10,
+                        height: 10,
+                        borderRadius: 5,
+                        backgroundColor: highlight ? c.blue : '#AABFC0',
+                      }}
+                    />
+                    <View style={[flex, { width: 1, backgroundColor: c.line }]} />
+                  </View>
+                  {highlight ? (
+                    <View
+                      style={[flex, { backgroundColor: c.light, borderRadius: 18, padding: 15, gap: 6 }]}
+                    >
+                      <Label>TIẾP THEO</Label>
+                      <T w={700} s={17}>
+                        {a.patient_name}
+                      </T>
+                      <Muted>{a.symptoms || 'Khám trực tiếp'}</Muted>
+                      <Btn onPress={open}>Mở hồ sơ khám</Btn>
+                    </View>
+                  ) : (
+                    <Hit style={[row, flex, { paddingVertical: 10, paddingLeft: 6 }]} onPress={open}>
+                      <View style={flex}>
+                        <T w={600}>{a.patient_name}</T>
+                        <Muted lines={2}>
+                          {a.status === 'confirmed' && !atOrAfter(a, d)
+                            ? 'Đã qua giờ · Cần xử lý'
+                            : status[a.status]}
+                          {a.symptoms ? ' · ' + a.symptoms : ''}
+                        </Muted>
+                      </View>
+                      <ChevronRight color={c.muted} size={18} />
+                    </Hit>
+                  )}
+                </View>
+              )
+            })}
+          </View>
+        )
+      })}
+      <View style={rule} />
+      <Menu title="Lịch làm việc" icon={CalendarCheck2} onPress={() => go('schedule', { id: d.me.id })} />
+      <Menu title="Trợ lý AI" icon={Sparkles} onPress={() => go('ai', next ? { id: next.id } : {})} />
+    </Page>
+  )
+}
+function AdminHome() {
+  const { data: d, tab, go } = useApp()
+  const [show, setShow] = useState(false),
+    [selected, set] = useScreenValue('selectedDay', '')
+  const day = selected || d.day,
+    permitted = d.me.info.level !== 'Lễ tân'
+  const bookings = d.appointments.filter(
+    (a) => a.day === day && !['cancelled', 'rejected', 'held', 'expired'].includes(a.status),
+  )
+  const active = new Set(
+    d.slots.filter((s) => s.day === day && s.enabled && byId(d.doctors, s.doctor)).map((s) => s.doctor),
+  )
+  const pending = d.appointments.filter((a) => a.status === 'pending')
+  const showPending = () => tab('visits', { filter: 'pending' })
+  const stats: [number, string, () => void][] = [
+    [bookings.length, 'Lịch trong ngày', () => tab('visits', { day, filter: 'active' })],
+    [active.size, 'Có ca làm', () => tab('doctors', { day })],
+    [
+      bookings.filter((a) => a.status === 'pending').length,
+      'Chờ duyệt',
+      () => tab('visits', { day, filter: 'pending' }),
+    ],
+  ]
+  const queue: [string, any, number, () => void][] = [
+    ['Duyệt lịch hẹn', CalendarCheck2, pending.length, showPending],
+  ]
+  if (permitted)
+    queue.push(
+      [
+        'Thu phí tại quầy',
+        Wallet,
+        d.appointments.filter(collectible).length,
+        () => go('payments', { filter: 'Cần thu' }),
+      ],
+      [
+        'Đánh giá chưa trả lời',
+        MessageCircle,
+        d.reviews.filter((x) => !x.reply).length,
+        () => go('reviews', { unanswered: true }),
+      ],
+    )
+  else queue.push(['Tra cứu bệnh nhân', Users, d.patients.length, () => tab('patients')])
+  return (
+    <Page root>
+      <StaffHeader admin />
+      <Hit
+        onPress={() => setShow(!show)}
+        style={[row, { backgroundColor: c.bg, borderRadius: 13, paddingHorizontal: 14, minHeight: 48 }]}
+      >
+        <CalendarDays color={c.blue} size={20} />
+        <T w={600} style={flex}>
+          {day === d.day ? 'Hôm nay, ' : weekday(day) + ', '}
+          {date(day)}
+        </T>
+        <ChevronDown size={18} color={c.ink} />
+      </Hit>
+      {show && (
+        <Week
+          min={d.day}
+          max={later(d.day, 90)}
+          marked={new Set(d.slots.filter((x) => x.enabled).map((x) => x.day))}
+          day={day}
+          set={(x) => {
+            set(x)
+            setShow(false)
+          }}
+        />
+      )}
+      <View style={[row, { gap: 0, alignItems: 'stretch', paddingVertical: 7 }]}>
+        {stats.map(([n, t, fn], i) => (
+          <Hit
+            key={t}
+            onPress={fn}
+            style={[flex, { borderLeftWidth: i ? 1 : 0, borderColor: c.line, paddingLeft: i ? 14 : 0 }]}
+          >
+            <T s={34} w={700} color={i === 2 ? c.orange : c.ink}>
               {n}
+            </T>
+            <Muted>{t}</Muted>
+          </Hit>
+        ))}
+      </View>
+      <View style={rule} />
+      <View style={[row, { justifyContent: 'space-between' }]}>
+        <T w={700} s={19}>
+          Cần xử lý
+        </T>
+        <Muted>Tất cả ngày</Muted>
+      </View>
+      <View>
+        {queue.map(([t, I, n, fn], i) => (
+          <Hit key={t} onPress={fn} style={[row, { minHeight: 59 }]}>
+            <View
+              style={{
+                padding: 10,
+                borderRadius: 12,
+                backgroundColor: i === 0 ? gold : i === 1 ? c.light : c.bg,
+              }}
+            >
+              <I size={20} color={i === 0 ? c.orange : i === 1 ? c.blue : c.ink} />
+            </View>
+            <View
+              style={[
+                row,
+                flex,
+                { minHeight: 59, borderColor: c.line, borderBottomWidth: i === queue.length - 1 ? 0 : 1 },
+              ]}
+            >
+              <T style={flex} w={500}>
+                {t}
+              </T>
+              <T w={700} color={i === 0 ? c.orange : c.blue}>
+                {n}
+              </T>
+              <ChevronRight size={18} color={c.muted} />
+            </View>
+          </Hit>
+        ))}
+      </View>
+      <Chart home={permitted} />
+      <Menu title="Quản lý bác sĩ" icon={Stethoscope} onPress={() => tab('doctors')} />
+    </Page>
+  )
+}
+export function Home() {
+  const { data: d } = useApp()
+  return d.me.role === 'patient' ? (
+    <PatientHome />
+  ) : d.me.role === 'doctor' ? (
+    <DoctorHome />
+  ) : (
+    <AdminHome />
+  )
+}
+export function Chart({
+  days = 7,
+  home = false,
+  paidOnly = false,
+}: {
+  days?: number
+  home?: boolean
+  paidOnly?: boolean
+}) {
+  const { data: d, go } = useApp()
+  const series = chartSeries(d.appointments, d.day, days, paidOnly)
+  const max = Math.max(1, ...series.map((x) => x.count))
+  return (
+    <View style={{ gap: 10, borderRadius: 19, backgroundColor: paidOnly ? 'white' : c.bg, padding: 16 }}>
+      <View style={row}>
+        <T s={17} w={700} style={flex}>
+          {paidOnly ? 'Lượt đã thu' : 'Lịch hẹn'}
+        </T>
+        <Muted>{days} ngày qua</Muted>
+      </View>
+      <View style={row}>
+        <T s={26} w={700}>
+          {series.reduce((v, x) => v + x.count, 0)}
+        </T>
+        <Muted style={flex}>lượt</Muted>
+        {home && <Link onPress={() => go('report')}>Xem báo cáo →</Link>}
+      </View>
+      <View style={[row, { alignItems: 'flex-end', gap: 2 }]}>
+        {series.map(({ first, last, count }, i) => (
+          <View
+            key={first}
+            accessible
+            accessibilityLabel={date(first) + ' đến ' + date(last) + ', ' + count + ' lượt'}
+            style={[flex, { alignItems: 'center', gap: 5 }]}
+          >
+            <T s={12} w={600} color={i === series.length - 1 ? c.blue : c.muted}>
+              {count}
             </T>
             <View
               style={{
-                width: '72%',
-                height: 6 + (58 * n) / Math.max(1, ...nums),
-                borderRadius: 7,
-                backgroundColor: i === 6 ? c.blue : '#BDE3F4',
+                height: Math.max(2, (60 * count) / max),
+                width: '61%',
+                backgroundColor: i === series.length - 1 ? c.blue : '#A5DCD2',
+                borderRadius: 5,
               }}
             />
-            <Muted s={11}>{date(dates[i]).slice(0, 5)}</Muted>
+            <Muted s={12} center>
+              {days === 7 ? weekday(first) : date(first).slice(0, 5)}
+            </Muted>
           </View>
         ))}
       </View>
-      <Muted s={12}>Số lịch hẹn theo ngày</Muted>
-    </Card>
+      {days > 7 && (
+        <Muted s={12}>
+          Mỗi cột tính {days / 6} ngày từ ngày ghi bên dưới · đến {date(d.day)}
+        </Muted>
+      )}
+    </View>
   )
 }
 export function Directory() {
   const { data: d, screen, p, go } = useApp()
-  const [q, Q] = useState(''),
-    [sp, SP] = useState<number>(p.specialty || 0),
-    [sort, S] = useState('Tất cả')
+  const [q, Q] = useScreenValue('q', ''),
+    [sp, SP] = useScreenValue<number>('specialty', p.specialty || 0),
+    [sort, S] = useScreenValue('sort', 'Sớm nhất')
+  const [shift, showShift] = useScreenValue('shift', !!p.day)
+  const free = options(d)
   const list = d.doctors.filter(
-    (x) => (!sp || x.specialty === sp) && match([x.name, x.specialty_name, 'Bệnh viện Đà Nẵng'], q),
+    (x) =>
+      (!shift || d.slots.some((s) => s.doctor === x.id && s.day === p.day && s.enabled)) &&
+      (!sp || x.specialty === sp) &&
+      match([x.name, x.specialty_name], q),
   )
+  if (screen === 'search')
+    list.sort((a, b) => {
+      const x = free.get(a.id)?.[0],
+        y = free.get(b.id)?.[0]
+      return x && y ? byTime(x, y) || a.fee - b.fee : x ? -1 : y ? 1 : 0
+    })
   if (sort === 'Đánh giá cao') list.sort((a, b) => b.rating - a.rating)
   if (sort === 'Phí thấp') list.sort((a, b) => a.fee - b.fee)
   if (screen === 'specialties')
@@ -426,12 +834,16 @@ export function Directory() {
                 key={x.id}
                 icon={icons[x.id - 1] || Stethoscope}
                 title={x.name}
-                sub={d.doctors.filter((a) => a.specialty === x.id).length + ' bác sĩ'}
-                onPress={() => go('search', { specialty: x.id, patient: p.patient })}
+                sub={
+                  d.doctors.some((a) => a.specialty === x.id)
+                    ? d.doctors.filter((a) => a.specialty === x.id).length + ' bác sĩ'
+                    : 'Chưa có bác sĩ nhận lịch'
+                }
+                onPress={() => go('search', { specialty: x.id, patient: p.patient, family: p.family })}
               />
             ))}
         </Card>
-        <Btn kind="light" onPress={() => go('search', { patient: p.patient })}>
+        <Btn kind="light" onPress={() => go('search', { patient: p.patient, family: p.family })}>
           Xem tất cả bác sĩ
         </Btn>
       </Page>
@@ -449,12 +861,17 @@ export function Directory() {
         ) : null
       }
     >
-      <SearchBox value={q} set={Q} placeholder="Tên bác sĩ, chuyên khoa, bệnh viện" />
+      <SearchBox value={q} set={Q} placeholder="Tên bác sĩ, chuyên khoa" />
       <Chips options={[{ id: 0, name: 'Tất cả' }, ...d.specialties]} value={sp} set={SP} />
-      {!admin && <Chips options={['Tất cả', 'Đánh giá cao', 'Phí thấp']} value={sort} set={S} />}
+      {!admin && <Chips options={['Sớm nhất', 'Đánh giá cao', 'Phí thấp']} value={sort} set={S} />}
+      {shift && <Link onPress={() => showShift(false)}>Có ca ngày {date(p.day)} · Bỏ lọc</Link>}
       <Muted>{list.length} bác sĩ phù hợp</Muted>
       {list.map((x) => (
-        <DoctorCard key={x.id} d={x} onPress={() => go('doctor', { id: x.id, patient: p.patient })} />
+        <DoctorCard
+          key={x.id}
+          d={x}
+          onPress={() => go('doctor', { id: x.id, patient: p.patient, family: p.family })}
+        />
       ))}
       {!list.length && (
         <Empty
@@ -462,12 +879,14 @@ export function Directory() {
           onPress={() => {
             Q('')
             SP(0)
+            showShift(false)
+            S('Sớm nhất')
           }}
         >
           Chưa có bác sĩ phù hợp.
         </Empty>
       )}
-      {!admin && match('Bệnh viện Đà Nẵng', q) && (
+      {!admin && !q && !sp && (
         <Card>
           <Menu
             title="Bệnh viện Đà Nẵng"

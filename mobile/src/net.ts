@@ -3,7 +3,7 @@ import * as SecureStore from 'expo-secure-store'
 export const API =
   process.env.EXPO_PUBLIC_API_URL ||
   (Platform.OS === 'web'
-    ? location.port === '4310'
+    ? !/^808[1-9]$/.test(location.port)
       ? location.origin
       : 'http://127.0.0.1:4310'
     : Platform.OS === 'android' && /sdk|emulator/i.test(Platform.constants.Model || '')

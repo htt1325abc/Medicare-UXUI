@@ -47,6 +47,7 @@ import {
   later,
   match,
 } from './ui'
+import { collectible } from './schedule'
 import { Chart } from './home'
 import { DayStrip, payments } from './visits'
 import { download } from './clinic'
@@ -73,7 +74,11 @@ function TableBrowser() {
       <T w={700} s={17}>
         PostgreSQL
       </T>
-      <Chips options={['slots', 'appointments', 'doctors', 'specialties', 'events']} value={table} set={Tb} />
+      <Chips
+        options={['slots', 'appointments', 'doctors', 'specialties', 'events']}
+        value={table}
+        set={Tb}
+      />
       {table === 'slots' && (
         <Card>
           <T w={700}>Thêm giờ khám vào slots</T>
@@ -147,7 +152,7 @@ export function Office() {
     [visible, V] = useState(doc?.visible ?? true)
   const [day, D] = useState(later(d.day, 1)),
     [hour, H] = useState('17:00'),
-    [filter, L] = useState('Tất cả'),
+    [filter, L] = useState(p.filter || 'Tất cả'),
     [choice, C] = useState('patient'),
     [days, A] = useState(7),
     [selected, I] = useState(0),
@@ -313,9 +318,14 @@ export function Office() {
             />
           ))}
         </Card>
-        <Chips options={['Tất cả', ...Object.values(payments)]} value={filter} set={L} />
+        <Chips options={['Tất cả', 'Cần thu', ...Object.values(payments)]} value={filter} set={L} />
+        {filter === 'Cần thu' && !bills.some(collectible) && (
+          <Empty>Đã xử lý hết các khoản cần thu.</Empty>
+        )}
         {bills
-          .filter((x) => filter === 'Tất cả' || payments[x.payment] === filter)
+          .filter((x) =>
+            filter === 'Cần thu' ? collectible(x) : filter === 'Tất cả' || payments[x.payment] === filter,
+          )
           .map((x) => (
             <Card key={x.id}>
               <Link onPress={() => go('detail', { id: x.id })}>
@@ -361,7 +371,9 @@ export function Office() {
             '</p><h2>' +
             cash(total) +
             '</h2>' +
-            paid.map((x) => '<p>MC-' + x.id + ' · ' + date(x.day) + ' · ' + cash(x.fee) + '</p>').join('') +
+            paid
+              .map((x) => '<p>MC-' + x.id + ' · ' + date(x.day) + ' · ' + cash(x.fee) + '</p>')
+              .join('') +
             '</body></html>'
           if (Platform.OS === 'web') await Print.printAsync({ html })
           else {
@@ -391,7 +403,7 @@ export function Office() {
           </T>
           <Muted>{paid.length} giao dịch</Muted>
         </Card>
-        <Chart />
+        <Chart days={days} paidOnly />
         <Section>Doanh thu theo chuyên khoa</Section>
         <Card>
           {d.specialties.map((x) => (
@@ -518,7 +530,9 @@ export function Office() {
           </Muted>
           <Btn
             onPress={async () => {
-              if (await run('staff', { id: selected, name, email, password: pass, level }, 'Đã lưu quyền')) {
+              if (
+                await run('staff', { id: selected, name, email, password: pass, level }, 'Đã lưu quyền')
+              ) {
                 I(0)
                 N('')
                 E('')
@@ -541,40 +555,44 @@ export function Office() {
     )
   return (
     <Page title="Đánh giá và hỗ trợ">
-      {d.reviews.map((x) => (
-        <Card key={x.id}>
-          <T w={700}>
-            {x.name} · {x.score} ★
-          </T>
-          <T>{x.content}</T>
-          {x.reply ? (
-            <Muted>{x.reply}</Muted>
-          ) : selected === x.id ? (
-            <>
-              <Field label="Phản hồi" value={bio} onChange={B} />
-              <Btn onPress={() => run('reply', { id: x.id, reply: bio }, 'Đã gửi phản hồi')}>Gửi</Btn>
-            </>
-          ) : (
-            <Link
-              onPress={() => {
-                B('')
-                I(x.id)
-              }}
-            >
-              Phản hồi
-            </Link>
-          )}
-        </Card>
-      ))}
-      {d.reports.map((x) => (
-        <Card key={x.id}>
-          <T w={600}>
-            {x.title} · HS-{x.owner}
-          </T>
-          <T>{x.content}</T>
-        </Card>
-      ))}
-      {!d.reviews.length && !d.reports.length && <Empty>Chưa có phản hồi.</Empty>}
+      {p.unanswered && !d.reviews.some((x) => !x.reply) && <Empty>Đã trả lời tất cả đánh giá.</Empty>}
+      {d.reviews
+        .filter((x) => !p.unanswered || !x.reply)
+        .map((x) => (
+          <Card key={x.id}>
+            <T w={700}>
+              {x.name} · {x.score} ★
+            </T>
+            <T>{x.content}</T>
+            {x.reply ? (
+              <Muted>{x.reply}</Muted>
+            ) : selected === x.id ? (
+              <>
+                <Field label="Phản hồi" value={bio} onChange={B} />
+                <Btn onPress={() => run('reply', { id: x.id, reply: bio }, 'Đã gửi phản hồi')}>Gửi</Btn>
+              </>
+            ) : (
+              <Link
+                onPress={() => {
+                  B('')
+                  I(x.id)
+                }}
+              >
+                Phản hồi
+              </Link>
+            )}
+          </Card>
+        ))}
+      {!p.unanswered &&
+        d.reports.map((x) => (
+          <Card key={x.id}>
+            <T w={600}>
+              {x.title} · HS-{x.owner}
+            </T>
+            <T>{x.content}</T>
+          </Card>
+        ))}
+      {!p.unanswered && !d.reviews.length && !d.reports.length && <Empty>Chưa có phản hồi.</Empty>}
     </Page>
   )
 }

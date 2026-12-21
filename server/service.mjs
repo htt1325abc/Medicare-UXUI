@@ -19,16 +19,22 @@ const resets = new Map()
 const level = (u) => u.info.level
 const isSuper = (u) => u.role === 'admin' && level(u) === 'Super admin'
 const notify = (owner, title, body, id = null) =>
-  rows('insert into notifications(owner,title,body,appointment) values($1,$2,$3,$4)', owner, title, body, id)
+  rows(
+    'insert into notifications(owner,title,body,appointment) values($1,$2,$3,$4)',
+    owner,
+    title,
+    body,
+    id,
+  )
 const event = (id, u, action) =>
   rows('insert into events(appointment,actor,action) values($1,$2,$3)', id, u.id, action)
-const appSQL = `select a.*,s.doctor,s.hour,s.day,p.name as patient_name,d.name as doctor_name
- from appointments a join slots s on a.slot=s.id join accounts p on p.id=a.patient join accounts d on d.id=s.doctor`
+const appSQL = `select a.*,s.doctor,s.hour,s.day,coalesce(f.content->>'name',p.name) as patient_name,d.name as doctor_name
+ from appointments a join slots s on a.slot=s.id join accounts p on p.id=a.patient join accounts d on d.id=s.doctor left join personal f on f.id=a.family_id and f.owner=a.patient`
 const appointment = (id) => one(appSQL + ' where a.id=$1 for update of a', id)
 const allowPatient = async (u, id) =>
   u.role === 'doctor' &&
   (await one(
-    "select a.id from appointments a join slots s on s.id=a.slot where a.patient=$1 and s.doctor=$2 and status in ('confirmed','completed')",
+    "select a.id from appointments a join slots s on s.id=a.slot where a.patient=$1 and a.family_id is null and s.doctor=$2 and status in ('confirmed','completed')",
     id,
     u.id,
   ))
@@ -79,7 +85,7 @@ async function snapshot(u) {
   const patients = patient
     ? []
     : await rows(
-        `select id,name,active,phone${doctor ? ',info' : ''} from accounts where role='patient' ${doctor ? "and id in (select patient from appointments a join slots s on a.slot=s.id where s.doctor=$1 and a.status in ('confirmed','completed'))" : ''} order by id`,
+        `select id,name,active,phone${doctor ? ',info' : ''} from accounts where role='patient' ${doctor ? "and id in (select patient from appointments a join slots s on a.slot=s.id where s.doctor=$1 and a.family_id is null and a.status in ('confirmed','completed'))" : ''} order by id`,
         ...args,
       )
   const slots = await rows(
@@ -118,7 +124,7 @@ async function snapshot(u) {
           appointments.map((a) => a.id),
         ),
     notices: await rows('select * from notifications where owner=$1 order by id desc limit 100', u.id),
-    personal: await rows('select * from personal where owner=$1 order by id desc', u.id),
+    personal: await rows('select * from personal where owner=$1 and not archived order by id desc', u.id),
     reviews: admin
       ? await rows('select r.*,name from reviews r join accounts a on r.owner=a.id order by r.id desc')
       : await rows('select * from reviews where owner=$1', u.id),
@@ -281,7 +287,10 @@ export async function service(op, b = {}, token = '') {
   if (op === 'quote') {
     const a = await appointment(id)
     check(a && a.booked_by === u.id && a.status === 'held')
-    const promo = await one('select percent from promos where active and code=$1', need(b.code).toUpperCase())
+    const promo = await one(
+      'select percent from promos where active and code=$1',
+      need(b.code).toUpperCase(),
+    )
     check(promo, 'Mã không hợp lệ.', 400)
     return { fee: Math.round((a.fee * (100 - promo.percent)) / 100), code: str(b.code).toUpperCase() }
   }
@@ -291,16 +300,27 @@ export async function service(op, b = {}, token = '') {
     const prev = await one('select id,status from appointments where request_id=$1', request)
     if (prev) return prev
     const p = patient ? u.id : Number(b.patient)
+    const family = b.family || null
+    if (family !== null) {
+      check(patient && Number.isSafeInteger(family))
+      const member = await one(
+        "select id from personal where id=$1 and owner=$2 and kind='family' and not archived for update",
+        family,
+        u.id,
+      )
+      check(member, 'Hồ sơ người thân không còn khả dụng. Hãy chọn lại người khám.', 403)
+    }
     const s = await available(id)
     await validatePatient(p, s)
     const a = await one(
-      "insert into appointments(slot,patient,booked_by,status,symptoms,fee,expires,request_id) values($1,$2,$3,'held',$4,$5,now()+interval '5 minutes',$6) returning id,status",
+      "insert into appointments(slot,patient,booked_by,status,symptoms,fee,expires,request_id,family_id) values($1,$2,$3,'held',$4,$5,now()+interval '5 minutes',$6,$7) returning id,status",
       id,
       p,
       u.id,
       str(b.symptoms, 800),
       s.fee,
       request,
+      family,
     )
     await event(a.id, u, 'held')
     return a
@@ -327,9 +347,10 @@ export async function service(op, b = {}, token = '') {
     if (op === 'summary') {
       check(assigned && ['confirmed', 'completed'].includes(a.status))
       const history = await rows(
-        'select a.id,e.notes,e.diagnosis from encounters e join appointments a on e.appointment=a.id join slots s on s.id=a.slot where a.patient=$1 and s.doctor=$2 order by a.id desc limit 3',
+        'select a.id,e.notes,e.diagnosis from encounters e join appointments a on e.appointment=a.id join slots s on s.id=a.slot where a.patient=$1 and s.doctor=$2 and a.family_id is not distinct from $3::int order by s.day desc,s.hour desc limit 3',
         a.patient,
         u.id,
+        a.family_id,
       )
       const input =
         b.mode === 'draft'
@@ -380,23 +401,35 @@ export async function service(op, b = {}, token = '') {
           : a.payment !== 'refund_pending'
       )
         conflict()
-      await rows('update appointments set payment=$1 where id=$2', op === 'collect' ? 'paid' : 'refunded', id)
+      await rows(
+        'update appointments set payment=$1 where id=$2',
+        op === 'collect' ? 'paid' : 'refunded',
+        id,
+      )
     } else if (op === 'complete') {
       check(assigned)
       if (a.status !== 'confirmed') conflict()
+      check(
+        a.day < today() || (a.day === today() && a.hour <= clock()),
+        'Chưa đến giờ khám. Bạn chỉ có thể hoàn tất từ giờ hẹn.',
+        409,
+      )
       await rows(
         'insert into encounters(appointment,diagnosis,notes,drugs,follow_up,lab) values($1,$2,$3,$4,$5,$6)',
         id,
         need(b.diagnosis),
         need(b.notes, 2000),
-        JSON.stringify((b.drugs || []).slice(0, 30).map((d) => ({ name: need(d.name), dose: need(d.dose) }))),
+        JSON.stringify(
+          (b.drugs || []).slice(0, 30).map((d) => ({ name: need(d.name), dose: need(d.dose) })),
+        ),
         str(b.follow),
         str(b.lab, 2000),
       )
       await rows("update appointments set status='completed' where id=$1", id)
     } else {
       check(assigned || admin || (mine && op === 'cancel'))
-      if (op === 'cancel' ? !['confirmed', 'pending'].includes(a.status) : a.status !== 'pending') conflict()
+      if (op === 'cancel' ? !['confirmed', 'pending'].includes(a.status) : a.status !== 'pending')
+        conflict()
       const next = { confirm: 'confirmed', reject: 'rejected', cancel: 'cancelled' }[op]
       await rows(
         "update appointments set status=$1,reason=$2,payment=case when $1<>'confirmed' and payment='paid' then 'refund_pending' else payment end where id=$3",
@@ -531,12 +564,30 @@ export async function service(op, b = {}, token = '') {
     return {}
   }
   if (op === 'personal') {
-    if (id) await rows('delete from personal where id=$1 and owner=$2', id, u.id)
-    else {
+    if (id) {
+      // Retire a family choice without changing historical encounter identities.
+      const record = await one('select kind from personal where id=$1 and owner=$2 for update', id, u.id)
+      check(record)
+      if (record.kind === 'family') {
+        check(
+          !(await one(
+            "select id from appointments where family_id=$1 and status in ('held','confirmed','pending')",
+            id,
+          )),
+          'Hồ sơ này đang có lịch hẹn. Hãy xử lý lịch trước khi xóa.',
+          409,
+        )
+        await rows('update personal set archived=true where id=$1', id)
+      } else await rows('delete from personal where id=$1 and owner=$2', id, u.id)
+    } else {
       check(
         ['metric', 'family', 'reminder', 'preferences'].includes(b.kind) &&
           JSON.stringify(b.content).length < 2500,
       )
+      if (b.kind === 'family') {
+        check(patient && typeof b.content?.name === 'string' && typeof b.content?.value === 'string')
+        b.content = { name: need(b.content.name, 80), value: need(b.content.value, 60) }
+      }
       await rows(
         'insert into personal(owner,kind,content) values($1,$2,$3)',
         u.id,
@@ -660,7 +711,8 @@ export async function service(op, b = {}, token = '') {
   if (op === 'tables') {
     check(isSuper(u))
     const queries = {
-      appointments: 'select id,slot,patient,status,fee,payment,method from appointments order by id desc',
+      appointments:
+        'select id,slot,patient,family_id,status,fee,payment,method from appointments order by id desc',
       slots: 'select id,doctor,day,hour,enabled from slots order by id desc',
       doctors: 'select id,specialty,fee,years,visible from doctors order by id desc',
       specialties: 'select * from specialties order by id desc',

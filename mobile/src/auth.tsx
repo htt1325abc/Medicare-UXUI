@@ -33,6 +33,7 @@ import {
 } from './ui'
 export function Auth({ enter }: any) {
   const { screen: s, go, back, p, run, toast } = useApp()
+  const [showDemo, toggleDemo] = useState(false)
   const [email, E] = useState(p.email || ''),
     [pass, P] = useState(''),
     [name, N] = useState(''),
@@ -145,34 +146,41 @@ export function Auth({ enter }: any) {
           <Muted>Chưa có tài khoản?</Muted>
           <Link onPress={() => go('register')}>Đăng ký</Link>
         </View>
-        <Muted center>Tài khoản trải nghiệm · Dữ liệu giả lập</Muted>
-        <View style={[row, { gap: 8 }]}>
-          {[
-            ['Bệnh nhân', 'patient', UserRound],
-            ['Bác sĩ', 'doctor', Stethoscope],
-            ['Quản trị', 'admin', Shield],
-          ].map(([label, key, I]: any) => (
-            <Hit
-              key={key}
-              onPress={() => login(key + '@medicare.test', 'Medicare2026!')}
-              style={{
-                flex: 1,
-                alignItems: 'center',
-                paddingVertical: 15,
-                gap: 9,
-                backgroundColor: 'white',
-                borderRadius: 16,
-                borderWidth: 1,
-                borderColor: c.line,
-              }}
-            >
-              <I size={24} color={c.blue} />
-              <T s={13} color={c.blue} w={700}>
-                {label}
-              </T>
-            </Hit>
-          ))}
-        </View>
+        <Btn kind="light" onPress={() => toggleDemo(!showDemo)}>
+          {showDemo ? 'Ẩn tài khoản thử' : 'Dùng thử theo vai trò'}
+        </Btn>
+        {showDemo && (
+          <>
+            <Muted center>Tài khoản trải nghiệm · Dữ liệu giả lập</Muted>
+            <View style={[row, { gap: 8 }]}>
+              {[
+                ['Bệnh nhân', 'patient', UserRound],
+                ['Bác sĩ', 'doctor', Stethoscope],
+                ['Quản trị', 'admin', Shield],
+              ].map(([label, key, I]: any) => (
+                <Hit
+                  key={key}
+                  onPress={() => login(key + '@medicare.test', 'Medicare2026!')}
+                  style={{
+                    flex: 1,
+                    alignItems: 'center',
+                    paddingVertical: 15,
+                    gap: 9,
+                    backgroundColor: 'white',
+                    borderRadius: 16,
+                    borderWidth: 1,
+                    borderColor: c.line,
+                  }}
+                >
+                  <I size={24} color={c.blue} />
+                  <T s={13} color={c.blue} w={700}>
+                    {label}
+                  </T>
+                </Hit>
+              ))}
+            </View>
+          </>
+        )}
       </Page>
     )
   if (s === 'welcome')
@@ -258,7 +266,13 @@ export function Auth({ enter }: any) {
               go('login', { email })
           }}
         >
-          {reg ? 'Đăng ký' : s === 'forgot' ? 'Gửi mã xác thực' : s === 'otp' ? 'Xác thực' : 'Lưu mật khẩu'}
+          {reg
+            ? 'Đăng ký'
+            : s === 'forgot'
+              ? 'Gửi mã xác thực'
+              : s === 'otp'
+                ? 'Xác thực'
+                : 'Lưu mật khẩu'}
         </Btn>
       </Card>
     </Page>

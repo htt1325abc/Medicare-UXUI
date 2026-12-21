@@ -8,7 +8,7 @@
 
 [Mở trang so sánh khi đã tải repo về máy](v2/index.html) · [Chưa có lịch](v2/first.png) · [Đã có lịch](v2/patient.png) · [Chọn giờ](v2/booking.png) · [Bác sĩ](v2/doctor.png) · [Quản trị](v2/admin.png)
 
-Năm hình là đề xuất bố cục ở 390 × 844 với dữ liệu minh họa. Chưa thay đổi ứng dụng hoặc APK. Mở tệp HTML trong trình duyệt, hoặc chạy `python3 -m http.server 4311 --bind 127.0.0.1 --directory docs` từ thư mục gốc rồi mở [trang so sánh](http://127.0.0.1:4311/v2/). GitHub chỉ hiển thị mã của tệp HTML.
+Năm hình là đề xuất bố cục ở 390 × 844 với dữ liệu minh họa tại thời điểm đánh giá V1. Xem [ảnh Android V2 đã triển khai](../README.md) và [kết quả kiểm thử V2](../TESTING.md). Để xem lại đề xuất, mở tệp HTML trong trình duyệt, hoặc chạy `python3 -m http.server 4311 --bind 127.0.0.1 --directory docs` từ thư mục gốc rồi mở [trang so sánh](http://127.0.0.1:4311/v2/). GitHub chỉ hiển thị mã của tệp HTML.
 
 ## 1. Chẩn đoán
 

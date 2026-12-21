@@ -34,3 +34,7 @@ END LOOP;
 END $$;
 ALTER TABLE encounters ADD COLUMN IF NOT EXISTS lab text DEFAULT '';
 CREATE UNIQUE INDEX IF NOT EXISTS unique_phone ON accounts(phone) WHERE phone<>'';
+-- Keep the account responsible for booking distinct from the person receiving care.
+ALTER TABLE appointments ADD COLUMN IF NOT EXISTS family_id int REFERENCES personal(id);
+ALTER TABLE personal ADD COLUMN IF NOT EXISTS archived boolean NOT NULL DEFAULT false;
+CREATE INDEX IF NOT EXISTS appointments_family ON appointments(family_id) WHERE family_id IS NOT NULL;

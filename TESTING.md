@@ -1,8 +1,39 @@
-# Kiểm thử MediCare+ ngày 21/12/2026
+# Kiểm thử MediCare+ V2 · 21/12/2026
+
+Đã chạy với Node.js 24, dữ liệu mẫu và PGlite. [Hướng dẫn thử ba vai trò](README.md#demo-dữ-liệu-hai-chiều) · Ảnh Android [Bệnh nhân](docs/android-v2/Patient.png), [Bác sĩ](docs/android-v2/Doctor.png), [Quản trị](docs/android-v2/Admin.png).
+
+## Kết quả tự động
+
+| Lệnh tại thư mục gốc | Kết quả |
+|---|---|
+| `npm test --prefix server` | 9/9 đạt. Kiểm tra quyền, giữ chỗ đồng thời, hết hạn, duyệt, đổi lịch, hoàn tiền, chặn hoàn tất sớm, tách hồ sơ người thân và đối chiếu mã lịch cùng tổng tiền trong Excel. |
+| `npm test --prefix mobile` | 6/6 đạt. Kiểm tra ca tiếp theo, mốc giờ, buổi khám và khoảng báo cáo 7, 30, 90 ngày. |
+| `npm run check --prefix mobile` | TypeScript đạt. |
+| `npm run export --prefix mobile` | Xuất thành công bản web vào mobile/dist. |
+
+## Đối chiếu trên giao diện V2
+
+| Tình huống | Kết quả quan sát |
+|---|---|
+| Bệnh nhân đặt cho người thân | Chọn 08:30 ngày 22/12 với BS. Nguyễn Văn Minh, phí 200.000 đ. Quay lại từ bước xem lại hoặc chọn **Trả chỗ và sửa lịch** ở bước thanh toán vẫn giữ người khám, giờ và ghi chú khi giờ còn trống. |
+| Bác sĩ duyệt | Trong phiên thử độc lập, MC-7 nằm ở hàng chờ trước khi duyệt. Sau khi duyệt, lịch trở thành ca tiếp theo. Mở đúng hồ sơ người thân GD-3. Nút bắt đầu khám bị khóa trước giờ hẹn. |
+| Cập nhật trực tiếp | Thử lại với MC-9 trên dữ liệu tạm. Sau khi bác sĩ duyệt, tiêu đề và trạng thái trên màn bệnh nhân tự cập nhật mà không tải lại trang. |
+| Quản trị | Đổi kỳ báo cáo ngày 21/12. Biểu đồ 30 ngày bắt đầu 22/11, biểu đồ 90 ngày bắt đầu 23/9. Cả hai kết thúc vào 21/12. |
+| Nâng cấp dữ liệu cục bộ | Đối chiếu tập mã bản ghi trước và sau nâng cấp ở cả 7 bảng accounts, personal, appointments, encounters, slots, messages và events. Các tập mã trùng khớp. |
+
+Đã xem giao diện web ở chiều rộng 360, 390 và 430 px. Đã cài APK 2.0.0 trên máy ảo Android API 36 x86_64, mở cả ba vai trò, kiểm tra trang bác sĩ ở cỡ chữ 130% và xác nhận giờ 21:30 nằm trong **Buổi tối**. APK ký nội bộ, cần máy chủ đang chạy.
+
+Chưa thử iOS, điện thoại thật, cuộc gọi giữa hai thiết bị, thông báo nền hoặc PostgreSQL từ xa. Chưa kiểm thử từng trạng thái trong toàn bộ bản đồ luồng và chưa đo trải nghiệm với nhóm người dùng. Chỉ dùng dữ liệu mẫu, OTP và thanh toán mô phỏng.
+
+---
+
+## Lưu trữ kết quả V1 · 21/12/2026
+
+Các bước và số liệu bên dưới thuộc V1. Trong V2, máy chủ chặn hoàn tất ca trước giờ hẹn theo giờ Việt Nam. Để thử bước 4, chọn lịch đã xác nhận và đã đến giờ thay cho lịch ngày mai như MC-34.
 
 Đã kiểm tra luồng đặt lịch đến nhận kết quả trên web và mở lại dữ liệu bằng APK trên máy ảo Android. Tất cả tài khoản, nội dung khám và đơn thuốc trong lần kiểm tra này là dữ liệu mẫu. Xem [cách chạy lại với ba tài khoản](README.md#demo-dữ-liệu-hai-chiều).
 
-## Đối chiếu một lịch giữa ba vai trò
+### Đối chiếu một lịch giữa ba vai trò
 
 | Bước | Thao tác và kết quả quan sát được |
 |---|---|
@@ -19,7 +50,7 @@
 
 Khi thử lại, hãy chọn một ngày sắp tới và giờ còn thiếu. ID và ngày trên máy mới sẽ khác vì dữ liệu được tạo theo thời điểm khởi tạo.
 
-## Kiểm thử tự động
+### Kiểm thử tự động
 
 Chạy từ thư mục gốc sau khi cài dependencies theo README. Bộ kiểm thử server tạo PGlite riêng trong thư mục tạm.
 
@@ -32,7 +63,7 @@ Chạy từ thư mục gốc sau khi cài dependencies theo README. Bộ kiểm 
 
 Sáu nhóm kiểm tra quyền theo vai trò, cạnh tranh giữ và duyệt lịch, đổi lịch và hoàn tiền, giải phóng khi hết hạn, quyền riêng tư hội thoại và hồ sơ, mã giảm giá và xuất dữ liệu. Các ca kiểm thử gọi trực tiếp lớp xử lý nghiệp vụ. Luồng qua giao diện được kiểm tra thủ công như mô tả ở trên.
 
-## Thiết bị và giới hạn
+### Thiết bị và giới hạn
 
 - Đã đóng gói bản Android nội bộ cho arm64-v8a và x86_64. Kiểm tra chữ ký APK v2, cài và mở khi Metro đã tắt trên máy ảo x86_64 API 36. Máy chủ Node vẫn chạy. Ảnh trong README chụp ở 586 × 1266 px, mật độ 240 dpi.
 - Chưa kiểm thử trên điện thoại thật, iOS, cuộc gọi giữa hai thiết bị, thông báo khi app chạy nền hoặc PostgreSQL từ xa. Chưa kiểm thử thủ công từng trạng thái trong toàn bộ 96 lượt màn của [bản đồ thiết kế](PLAN.md).

@@ -1,16 +1,16 @@
-# Medicare-UXUI
+# Medicare-UXUI · V2
 
 **MediCare+** là app đặt lịch và quản lý buổi khám bằng React Native, Expo và TypeScript. Bệnh nhân, bác sĩ và quản trị viên đăng nhập riêng, dùng cùng cơ sở dữ liệu PostgreSQL. Giao diện tiếng Việt dựa trên ba bản xuất Figma của dự án.
 
 [Xem kế hoạch một ngày](PLAN.md) · [Xem kết quả kiểm thử](TESTING.md) · [Xem schema PostgreSQL](server/schema.sql)
 
-**Đề xuất cho bản tiếp theo** · [Đánh giá và kế hoạch phát triển](docs/REVIEW-V2.md) · [Xem ba trang chủ đề xuất](docs/v2/overview.png). Sau khi tải repo, mở `docs/v2/index.html` trong trình duyệt để so sánh với bản Android hiện tại.
+**Thiết kế V2** · [Đánh giá và kế hoạch phát triển](docs/REVIEW-V2.md) · [Xem ba trang chủ đề xuất](docs/v2/overview.png). Sau khi tải repo, mở `docs/v2/index.html` trong trình duyệt để so sánh ý tưởng với Android V1.
 
 | Bệnh nhân | Bác sĩ | Quản trị |
 |:---:|:---:|:---:|
-| ![Trang chủ bệnh nhân](docs/Patient.png) | ![Trang chủ bác sĩ](docs/Doctor.png) | ![Tổng quan quản trị](docs/Admin.png) |
+| ![Trang chủ bệnh nhân](docs/android-v2/Patient.png) | ![Trang chủ bác sĩ](docs/android-v2/Doctor.png) | ![Tổng quan quản trị](docs/android-v2/Admin.png) |
 
-Ảnh chụp trên máy ảo Android với dữ liệu mẫu. Xem thêm [bảng giờ khám](docs/Database.png), [lịch đã lưu](docs/Appointment.png) và [bản tóm tắt của bác sĩ](docs/AI.png).
+Ảnh chụp V2 trên máy ảo Android với dữ liệu mẫu. Tham khảo thêm các màn V1 gồm [bảng giờ khám](docs/Database.png), [lịch đã lưu](docs/Appointment.png) và [bản tóm tắt của bác sĩ](docs/AI.png).
 
 ## Mở bản chạy thử
 
@@ -25,11 +25,11 @@ npm start --prefix server
 
 Mở [MediCare+ trên máy này](http://127.0.0.1:4310). Lần sau chỉ cần chạy `npm start --prefix server`. Nếu đã sửa mã giao diện thì xuất lại bản web và tải lại trang.
 
-Tại màn giới thiệu, nhấn **Đăng nhập** rồi chọn **Bệnh nhân**, **Bác sĩ** hoặc **Quản trị**. Mỗi tab mới mở trực tiếp từ địa chỉ trên có phiên độc lập. Tránh nhân bản tab đã đăng nhập vì trình duyệt có thể sao chép phiên. Tài khoản mới tự đăng ký luôn là bệnh nhân.
+Tại màn giới thiệu, nhấn **Đăng nhập → Dùng thử theo vai trò** rồi chọn **Bệnh nhân**, **Bác sĩ** hoặc **Quản trị**. Mỗi tab mới mở trực tiếp từ địa chỉ trên có phiên độc lập. Tránh nhân bản tab đã đăng nhập vì trình duyệt có thể sao chép phiên. Tài khoản mới tự đăng ký luôn là bệnh nhân.
 
 | Vai trò thử | Email | Thao tác đầu tiên |
 |---|---|---|
-| Bệnh nhân | patient@medicare.test | Đặt lịch → Nội khoa → BS. Nguyễn Văn Minh |
+| Bệnh nhân | patient@medicare.test | Đặt lịch khám hoặc Chuyên khoa → Nội khoa → BS. Nguyễn Văn Minh |
 | Bác sĩ | doctor@medicare.test | Lịch hẹn → Chờ xác nhận |
 | Quản trị | admin@medicare.test | Cài đặt → Cơ sở dữ liệu |
 
@@ -38,10 +38,16 @@ Mật khẩu khởi tạo cho dữ liệu mẫu là `Medicare2026!`. Ba nút tr�
 ## Demo dữ liệu hai chiều
 
 1. Mở ba tab riêng cho ba vai trò. Quản trị mở **Cài đặt → Cơ sở dữ liệu → slots**. Chọn Nguyễn Văn Minh, ngày mai và một giờ còn thiếu như 18:00. Nhấn **Thêm hoặc mở lại giờ**. Bảng hiển thị 100 dòng mới nhất.
-2. Bệnh nhân mở **Đặt lịch → Nội khoa → BS. Nguyễn Văn Minh → Đặt lịch khám**. Chọn đúng ngày và giờ. Kiểm tra giá và bấm tiếp tục để giữ chỗ 5 phút.
+2. Bệnh nhân mở **Đặt lịch khám hoặc Chuyên khoa → Nội khoa → BS. Nguyễn Văn Minh → Đặt lịch khám**. Chọn đúng ngày và giờ. Kiểm tra giá và bấm tiếp tục để giữ chỗ 5 phút.
 3. Chọn **Tại bệnh viện** và xác nhận. Mở **appointments** bên quản trị, bấm **Tải lại** nếu bảng đang mở. Đối chiếu số sau MC- với cột id. Trạng thái lúc này là pending.
 4. Bác sĩ duyệt lịch. Màn bệnh nhân nhận thay đổi qua WebSocket. Nếu quản trị cũng vừa xử lý thì giao dịch đến sau bị từ chối. Khi hủy hoặc từ chối, giờ được mở lại.
-5. Bác sĩ chọn **Bắt đầu khám**, nhập dữ liệu mẫu, thử **Rút gọn lời dặn**, kê đơn mẫu và xác nhận hoàn tất. Bệnh nhân vào **Hồ sơ → Kết quả khám** để kiểm tra. Quản trị có thể xem lịch sử thao tác ở bảng events.
+5. Đến giờ hẹn, bác sĩ chọn **Bắt đầu khám**, nhập dữ liệu mẫu, thử **Rút gọn lời dặn**, kê đơn mẫu và xác nhận hoàn tất. Bệnh nhân vào **Hồ sơ → Kết quả khám** để kiểm tra. Quản trị có thể xem lịch sử thao tác ở bảng events.
+
+Thời gian do server tính theo giờ Việt Nam. Lịch ngày mai chưa thể hoàn tất hôm nay. Để thử bước 5 ngay, chọn một lịch mẫu đã xác nhận và đã tới giờ. Một lịch chờ duyệt sẽ không xuất hiện ở vị trí ca tiếp theo của bác sĩ.
+
+**Đặt cho người thân**. Vào **Hồ sơ → Hồ sơ gia đình** để thêm tên và mối quan hệ. Chọn **Đặt lịch cho…** hoặc đổi người khám tại bước 1. Chủ tài khoản quản lý lịch và xem kết quả. Bác sĩ xem lịch sử đúng người. Khi có lịch đang giữ, chờ hoặc xác nhận, ứng dụng chặn xóa hồ sơ. Khi đã xóa, thông tin lịch sử vẫn được lưu. Mỗi tài khoản chỉ đặt được một lịch trong cùng một khung giờ.
+
+**Báo cáo**. Vào **Quản trị → Xem báo cáo** để xem các lượt đã thu theo ngày khám. Khoảng 7 ngày hiển thị từng ngày, 30 và 90 ngày lần lượt nhóm 5 và 15 ngày mỗi cột. Bộ lọc áp dụng cho tổng, biểu đồ và tệp xuất. Ở Tổng quan, hàng đầu thể hiện ngày đang chọn, danh sách cần xử lý bao gồm mọi ngày.
 
 ## Android và iOS
 
@@ -72,6 +78,7 @@ Trợ lý dùng TextRank để chọn tối đa ba câu có sẵn. Bác sĩ duy�
 
 ```bash
 npm test --prefix server
+npm test --prefix mobile
 npm run check --prefix mobile
 npm run export --prefix mobile
 ```

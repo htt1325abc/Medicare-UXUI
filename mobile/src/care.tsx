@@ -78,12 +78,14 @@ export function Care() {
   const a = byId(d.appointments, p.id),
     result = d.results.find((r) => r.appointment === p.id)
   const kind = s === 'family' ? 'family' : s === 'metrics' ? 'metric' : 'reminder'
-  const list = d.personal.filter((x) => x.kind === kind && (kind !== 'metric' || x.content.name === metric))
+  const list = d.personal.filter(
+    (x) => x.kind === kind && (kind !== 'metric' || x.content.name === metric),
+  )
   if (s === 'health')
     return (
       <Page root title="Hồ sơ sức khỏe">
         <Card style={row}>
-          <Avatar photo={7} size={60} />
+          <Avatar name={d.me.name} size={60} />
           <View style={flex}>
             <T w={700} s={17}>
               {d.me.name}
@@ -134,7 +136,7 @@ export function Care() {
                   {r.diagnosis}
                 </T>
                 <Muted>
-                  {date(v.day)} · BS. {v.doctor_name}
+                  {v.patient_name} · {date(v.day)} · BS. {v.doctor_name}
                 </Muted>
                 <Link onPress={() => go(filter === 'Đơn thuốc' ? 'rx' : 'result', { id: v.id })}>
                   Xem chi tiết →
@@ -248,7 +250,9 @@ export function Care() {
       'https://www.google.com/maps/dir/?api=1&destination=' +
       encodeURIComponent(title + ', ' + address) +
       '&travelmode=' +
-      ({ 'Ô tô': 'driving', 'Đi bộ': 'walking', 'Xe máy': 'two-wheeler', 'Xe buýt': 'transit' } as any)[mode]
+      ({ 'Ô tô': 'driving', 'Đi bộ': 'walking', 'Xe máy': 'two-wheeler', 'Xe buýt': 'transit' } as any)[
+        mode
+      ]
     return (
       <Page title={s === 'map' ? 'Chỉ đường' : 'Thông tin bệnh viện'}>
         <Card>
@@ -308,7 +312,12 @@ export function Care() {
             const [hour, minute] = time.split(':').map(Number)
             reminder = await n.scheduleNotificationAsync({
               content: { title: 'MediCare+', body: 'Đến giờ xem lời nhắc của bạn.' },
-              trigger: { type: n.SchedulableTriggerInputTypes.DAILY, hour, minute, channelId: 'medication' },
+              trigger: {
+                type: n.SchedulableTriggerInputTypes.DAILY,
+                hour,
+                minute,
+                channelId: 'medication',
+              },
             })
           }
         } catch {
@@ -398,6 +407,11 @@ export function Care() {
               />
             }
           />
+          {family && (
+            <Btn kind="light" onPress={() => go('specialties', { family: x.id })}>
+              Đặt lịch cho {x.content.name}
+            </Btn>
+          )}
         </Card>
       ))}
       <Card>

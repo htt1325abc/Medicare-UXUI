@@ -1,12 +1,18 @@
+import { periods, periodFor } from './schedule'
+import { Week } from './home'
+import { canComplete, upcoming } from './schedule'
 import React, { useState, useEffect } from 'react'
 import { View, ScrollView } from 'react-native'
 import {
+  ChevronDown,
+  ChevronUp,
   CalendarDays,
   Stethoscope,
   ChevronLeft,
   ArrowRight,
   Check,
   CheckCircle2,
+  CircleX,
   Wallet,
   Hospital,
   CalendarClock,
@@ -21,6 +27,7 @@ import {
 } from 'lucide-react-native'
 import {
   useApp,
+  useScreenValue,
   Row,
   Avatar,
   Hero,
@@ -89,13 +96,31 @@ export function DayStrip({ days, day, set }: any) {
     </ScrollView>
   )
 }
+function Steps({ step }: { step: number }) {
+  return (
+    <View style={{ gap: 8 }}>
+      <View style={{ backgroundColor: c.line, borderRadius: 3, height: 4 }}>
+        <View
+          style={{ backgroundColor: c.blue, height: 4, borderRadius: 3, width: `${(100 * step) / 3}%` }}
+        />
+      </View>
+      <T color={c.blue} s={12} w={700} style={{ letterSpacing: 1 }}>
+        BƯỚC {step} / 3
+      </T>
+    </View>
+  )
+}
 function Timer({ expires }: any) {
+  const { refresh } = useApp()
   const [tick, set] = useState(Date.now())
   useEffect(() => {
     const t = setInterval(() => set(Date.now()), 1000)
     return () => clearInterval(t)
   }, [])
   const left = Math.max(0, Math.floor((Date.parse(expires) - tick) / 1000))
+  useEffect(() => {
+    if (left === 0) refresh()
+  }, [left])
   return (
     <Pill color={c.orange} bg="#FFF2DB">
       {left
@@ -119,20 +144,29 @@ export function Visits() {
   const a = byId(d.appointments, p.id),
     doc = byId(d.doctors, ['doctor', 'book', 'review'].includes(s) ? p.id : a?.doctor)
   const slots = d.slots.filter(
-    (x) => x.doctor === doc?.id && x.enabled && (x.day > d.day || x.hour > d.clock),
+    (x) => x.doctor === doc?.id && x.enabled && x.day + x.hour > d.day + d.clock,
   )
   const free = slots.filter((x) => !x.taken)
-  const [day, D] = useState(p.day || (['review', 'book'].includes(s) ? free[0]?.day : d.day) || d.day),
+  const [day, D] = useScreenValue(
+      'day',
+      p.day || (['review', 'book'].includes(s) ? free[0]?.day : d.day) || d.day,
+    ),
     [slot, S] = useState(p.slot || 0),
     [sym, Y] = useState(p.sym || ''),
-    [filter, F] = useState(p.filter || 'all'),
-    [calendar, C] = useState(!!(p.day || p.calendar)),
+    [filter, F] = useScreenValue('filter', p.filter || 'all'),
+    [calendar, C] = useScreenValue('calendar', !!(p.day || p.calendar)),
     [method, M] = useState('counter'),
     [reason, R] = useState(''),
     [code, K] = useState(''),
     [key] = useState(() => String(Date.now()) + Math.random())
   const [quote, Quote] = useState<Row>()
   const selection = byId(free, slot)
+  const [period, expand] = useState(() => periodFor((selection || free.find((x) => x.day === day))?.hour))
+  const [family, setFamily] = useState<number>(p.family || 0)
+  const members = d.personal.filter((x) => x.kind === 'family')
+  const member = byId(members, family)
+  const missingMember = !!family && !member
+
   const days = Array.from(new Set(slots.map((x) => x.day)))
   const target = byId(d.patients, p.patient)
   const profile = doc && (
@@ -259,68 +293,161 @@ export function Visits() {
   }
   if (s === 'book' && doc) {
     const next = async () => {
-      if (!selection) return
+      if (!selection || missingMember) return
       if (p.move) {
         if (await run('move', { id: p.move, slot }, 'Đã đổi giờ, chờ xác nhận')) tab('visits')
         return
       }
-      go('review', { ...p, slot, day, sym })
+      go('review', { ...p, slot, day, sym, family })
     }
+    const chooseDay = (v: string) => {
+      if (v === day) return
+      D(v)
+      S(0)
+      expand(periodFor(free.find((x) => x.day === v)?.hour))
+    }
+    const alternate = free.find((x) => x.day > day) || free[0]
     return (
       <Page
         title={p.move ? 'Đổi lịch khám' : 'Chọn lịch khám'}
         footer={
-          <Btn disabled={!selection} icon={ArrowRight} onPress={next}>
-            {p.move ? 'Xác nhận đổi lịch' : 'Tiếp tục'}
-            {selection ? ' · ' + selection.hour : ''}
-          </Btn>
+          <>
+            <View style={row}>
+              <T w={600} style={flex}>
+                {selection
+                  ? selection.hour + ' · ' + weekday(day) + ', ' + date(day).slice(0, 5)
+                  : 'Chưa chọn giờ'}
+              </T>
+              <T s={16} color={c.blue} w={700}>
+                {cash(p.move ? byId(d.appointments, p.move)?.fee : doc.fee)}
+              </T>
+            </View>
+            <Btn disabled={!selection || missingMember} icon={ArrowRight} onPress={next}>
+              {p.move ? 'Xác nhận đổi lịch' : 'Xem lại lịch hẹn'}
+            </Btn>
+          </>
         }
       >
-        {profile}
-        <Section>Chọn ngày khám</Section>
-        <DayStrip
-          days={days}
-          day={day}
-          set={(v: string) => {
-            D(v)
-            S(0)
-          }}
-        />
-        <Section>Khung giờ khả dụng</Section>
-        {['Buổi sáng', 'Buổi chiều'].map((label, i) => {
-          const group = slots.filter((x) => x.day === day && x.hour < '12:00' === (i === 0))
-          return group.length ? (
-            <View key={label} style={{ gap: 10 }}>
-              <Muted>{label}</Muted>
-              <View style={[row, { flexWrap: 'wrap', gap: 9 }]}>
-                {group.map((x) => (
-                  <Chip
-                    key={x.id}
-                    style={{
-                      width: '30.7%',
-                      borderRadius: 13,
-                      paddingHorizontal: 2,
-                      backgroundColor: x.taken ? '#DCE5EE' : slot === x.id ? c.blue : 'white',
-                    }}
-                    on={!x.taken && slot === x.id}
-                    disabled={x.taken}
-                    onPress={() => S(x.id)}
-                  >
-                    {x.taken ? 'Đã đặt' : x.hour}
-                  </Chip>
-                ))}
-              </View>
+        {!p.move && <Steps step={1} />}
+        <View style={row}>
+          <Avatar name={doc.name} photo={doc.photo} size={50} />
+          <View style={flex}>
+            <T s={16} w={600}>
+              BS. {doc.name}
+            </T>
+            <Muted>{doc.specialty_name} · Bệnh viện Đà Nẵng</Muted>
+          </View>
+        </View>
+        {patient && !p.move && (members.length > 0 || missingMember) && (
+          <>
+            <T w={600}>Người khám</T>
+            <View style={[row, { flexWrap: 'wrap' }]}>
+              {[
+                { id: 0, name: 'Bản thân' },
+                ...members.map((m) => ({ id: m.id, name: m.content.name })),
+              ].map((m) => (
+                <Chip key={m.id} on={family === m.id} onPress={() => setFamily(m.id)}>
+                  {m.name}
+                </Chip>
+              ))}
             </View>
-          ) : null
+            {missingMember && <T color={c.red}>Hồ sơ này không còn khả dụng. Hãy chọn lại người khám.</T>}
+          </>
+        )}
+        {p.move && <KV k="Người khám" v={byId(d.appointments, p.move)?.patient_name} />}
+        <Week
+          day={day}
+          min={d.day}
+          max={days.at(-1) || d.day}
+          marked={new Set(free.map((x) => x.day))}
+          set={chooseDay}
+        />
+        {!!slot && !selection && (
+          <T color={c.orange}>
+            Giờ vừa chọn không còn trống. Bạn hãy chọn giờ khác, ghi chú vẫn được giữ.
+          </T>
+        )}
+        {periods.map((label, i) => {
+          const group = slots.filter((x) => x.day === day && periodFor(x.hour) === i)
+          if (!group.length) return null
+          const available = group.filter((x) => !x.taken).length
+          return (
+            <View key={label} style={{ gap: 7 }}>
+              <Hit
+                onPress={() => expand(i === period ? -1 : i)}
+                accessibilityState={{ expanded: period === i }}
+                style={[row, { minHeight: 48 }]}
+              >
+                <T w={600} s={16} style={flex}>
+                  {label}
+                </T>
+                <Muted>{available} giờ trống</Muted>
+                {period === i ? (
+                  <ChevronUp size={18} color={c.blue} />
+                ) : (
+                  <ChevronDown size={18} color={c.blue} />
+                )}
+              </Hit>
+              {period === i && (
+                <View style={[row, { flexWrap: 'wrap', gap: 9 }]}>
+                  {group.map((x) => {
+                    const on = slot === x.id && !x.taken
+                    return (
+                      <Hit
+                        key={x.id}
+                        onPress={() => S(x.id)}
+                        disabled={x.taken}
+                        label={x.hour + (x.taken ? ', đã kín' : '')}
+                        accessibilityState={{ selected: on, disabled: x.taken }}
+                        style={[
+                          row,
+                          {
+                            width: '31%',
+                            minHeight: 48,
+                            borderRadius: 12,
+                            borderWidth: 1,
+                            borderColor: on ? c.blue : c.line,
+                            justifyContent: 'center',
+                            gap: 3,
+                            backgroundColor: on ? c.blue : 'white',
+                          },
+                        ]}
+                      >
+                        <T
+                          w={600}
+                          s={16}
+                          color={on ? 'white' : c.ink}
+                          style={{ textDecorationLine: x.taken ? 'line-through' : 'none' }}
+                        >
+                          {x.hour}
+                        </T>
+                        {on && <Check size={15} color="white" />}
+                      </Hit>
+                    )
+                  })}
+                </View>
+              )}
+            </View>
+          )
         })}
-        {!free.some((x) => x.day === day) && <Empty>Ngày này đã hết giờ trống. Hãy chọn ngày khác.</Empty>}
+        {!free.some((x) => x.day === day) && (
+          <Empty
+            action={alternate ? 'Xem giờ trống ngày ' + date(alternate.day) : 'Tìm bác sĩ khác'}
+            onPress={() =>
+              alternate ? chooseDay(alternate.day) : go('search', { family, patient: p.patient })
+            }
+          >
+            Ngày này chưa có giờ trống.
+          </Empty>
+        )}
         {!p.move && (
           <Field
+            compact
             multi
             label="Lý do khám (tùy chọn)"
             value={sym}
             onChange={Y}
-            placeholder="Mô tả ngắn để bác sĩ chuẩn bị"
+            placeholder="Ghi chú ngắn cho bác sĩ"
           />
         )}
       </Page>
@@ -332,9 +459,9 @@ export function Visits() {
         title="Xác nhận lịch hẹn"
         footer={
           <Btn
-            disabled={!selection}
+            disabled={!selection || missingMember}
             onPress={async () => {
-              const r = await run('hold', { id: slot, key, patient: p.patient, symptoms: sym })
+              const r = await run('hold', { id: slot, key, patient: p.patient, symptoms: sym, family })
               if (r) go('pay', { id: r.id }, true)
             }}
           >
@@ -342,12 +469,13 @@ export function Visits() {
           </Btn>
         }
       >
+        <Steps step={2} />
         {profile}
-        {selection ? (
+        {selection && !missingMember ? (
           <>
             <Section>Thông tin buổi khám</Section>
             <Card>
-              <KV k="Người khám" v={target?.name || d.me.name} />
+              <KV k="Người khám" v={member?.content.name || target?.name || d.me.name} />
               <KV k="Ngày khám" v={date(selection.day)} />
               <KV k="Thời gian" v={selection.hour + ' · 30 phút'} />
               <KV k="Địa điểm" v="Bệnh viện Đà Nẵng" />
@@ -360,7 +488,7 @@ export function Visits() {
           </>
         ) : (
           <Empty action="Chọn giờ khác" onPress={back}>
-            Khung giờ vừa được đặt.
+            {missingMember ? 'Hồ sơ người khám đã thay đổi.' : 'Khung giờ vừa được đặt.'}
           </Empty>
         )}
       </Page>
@@ -369,8 +497,21 @@ export function Visits() {
     if (a.status !== 'held')
       return (
         <Page title="Thanh toán">
-          <Empty action="Xem lịch" onPress={() => tab('visits')}>
-            Phiên đặt lịch đã kết thúc.
+          <Empty
+            action={a.status === 'expired' ? 'Chọn giờ khác' : 'Xem lịch'}
+            onPress={() =>
+              a.status === 'expired'
+                ? go(
+                    'book',
+                    { id: a.doctor, sym: a.symptoms, family: a.family_id, patient: a.patient },
+                    true,
+                  )
+                : tab('visits')
+            }
+          >
+            {a.status === 'expired'
+              ? 'Đã hết thời gian giữ chỗ. Ghi chú của bạn vẫn được giữ.'
+              : 'Phiên đặt lịch đã kết thúc.'}
           </Empty>
         </Page>
       )
@@ -389,7 +530,11 @@ export function Visits() {
           </Btn>
         }
       >
+        <Steps step={3} />
         <Timer expires={a.expires} />
+        <T s={16} w={600}>
+          {a.patient_name} · {a.hour}, {date(a.day)}
+        </T>
         <Section>Phương thức thanh toán</Section>
         {[
           [Hospital, 'Tại bệnh viện', 'counter'],
@@ -397,7 +542,11 @@ export function Visits() {
           [Landmark, 'Vietcombank', 'bank'],
           [CreditCard, 'Thẻ ngân hàng', 'card'],
         ].map(([I, n, v]: any) => (
-          <Card key={v} onPress={() => M(v)} style={[row, { borderColor: method === v ? c.blue : c.line }]}>
+          <Card
+            key={v}
+            onPress={() => M(v)}
+            style={[row, { borderColor: method === v ? c.blue : c.line }]}
+          >
             <I size={22} color={c.blue} />
             <T w={600} style={flex}>
               {n}
@@ -426,7 +575,9 @@ export function Visits() {
       </Page>
     )
   }
-  if (s === 'paid' || s === 'confirmed')
+  if (s === 'paid' || s === 'confirmed') {
+    const closed = a && ['cancelled', 'rejected'].includes(a.status)
+    const updated = a && a.status !== 'pending'
     return (
       <Page
         footer={
@@ -439,25 +590,35 @@ export function Visits() {
         }
       >
         <View style={{ alignItems: 'center', paddingVertical: 24, gap: 15 }}>
-          <View style={{ padding: 22, borderRadius: 80, backgroundColor: '#D3F6EB' }}>
-            <CheckCircle2 size={57} color={c.teal} />
+          <View style={{ padding: 22, borderRadius: 80, backgroundColor: closed ? '#FFEEF0' : c.light }}>
+            {closed ? <CircleX size={57} color={c.red} /> : <CheckCircle2 size={57} color={c.teal} />}
           </View>
           <T center w={800} s={23}>
-            {s === 'confirmed'
-              ? 'Đã xác nhận lịch hẹn!'
+            {updated
+              ? a.status === 'confirmed'
+                ? 'Đã xác nhận lịch hẹn'
+                : status[a.status]
               : a?.payment === 'paid'
                 ? 'Thanh toán thử thành công'
                 : 'Đã gửi yêu cầu đặt lịch'}
           </T>
           <Muted center>
-            {s === 'confirmed'
-              ? 'Bệnh nhân đã nhận được thông báo.'
-              : 'Bạn sẽ nhận thông báo khi lịch được duyệt.'}
+            {closed
+              ? a.reason || 'Bạn có thể chọn giờ khám khác.'
+              : a?.status === 'completed'
+                ? 'Đã có kết quả khám.'
+                : a?.status === 'confirmed'
+                  ? patient
+                    ? 'Lịch đã được duyệt. Bạn có thể xem thông tin buổi khám bên dưới.'
+                    : 'Đã gửi thông báo cho bệnh nhân.'
+                  : 'Bạn sẽ nhận thông báo khi lịch được duyệt.'}
           </Muted>
         </View>
         {a && (
           <Card>
             <KV k="Mã lịch" v={'MC-' + a.id} />
+            <KV k="Người khám" v={a.patient_name} />
+            {a.payment && <KV k="Thanh toán" v={payments[a.payment]} />}
             <KV k="Bác sĩ" v={a.doctor_name} />
             <KV k="Ngày giờ" v={a.hour + ' · ' + date(a.day)} />
             <KV k="Trạng thái" v={status[a.status]} />
@@ -465,6 +626,7 @@ export function Visits() {
         )}
       </Page>
     )
+  }
   if (s === 'visits') {
     const list = d.appointments.filter(
       (x) =>
@@ -473,7 +635,8 @@ export function Visits() {
         (filter === 'all' ||
           x.status === filter ||
           (filter === 'cancelled' && x.status === 'rejected') ||
-          (filter === 'upcoming' && ['confirmed', 'pending', 'held'].includes(x.status))),
+          (filter === 'upcoming' && upcoming(x, d)) ||
+          (filter === 'active' && ['confirmed', 'pending', 'completed'].includes(x.status))),
     )
     list.sort((a, b) => (a.day + a.hour).localeCompare(b.day + b.hour) * (filter === 'completed' ? -1 : 1))
     return (
@@ -486,7 +649,10 @@ export function Visits() {
             icon={CalendarDays}
             bg={calendar ? c.blue : 'white'}
             tone={calendar ? 'white' : c.blue}
-            onPress={() => C(!calendar)}
+            onPress={() => {
+              C(!calendar)
+              if (calendar && filter === 'active') F('all')
+            }}
           />
         }
       >
@@ -495,12 +661,23 @@ export function Visits() {
           set={F}
           options={[
             { id: 'all', name: 'Tất cả' },
+            ...(admin && calendar ? [{ id: 'active', name: 'Lịch trong ngày' }] : []),
             ...(patient ? [{ id: 'upcoming', name: 'Sắp tới' }] : []),
             ...['pending', 'confirmed', 'completed', 'cancelled'].map((id) => ({ id, name: status[id] })),
           ]}
         />
         {calendar && (
-          <DayStrip day={day} set={D} days={Array.from({ length: 15 }, (_, i) => later(d.day, i))} />
+          <Week
+            day={day}
+            set={D}
+            min={later(d.day, -90)}
+            max={later(d.day, 90)}
+            marked={
+              new Set(
+                d.appointments.filter((x) => !['expired', 'held'].includes(x.status)).map((x) => x.day),
+              )
+            }
+          />
         )}
         {patient && (
           <Btn kind="light" icon={Plus} onPress={() => go('specialties')}>
@@ -629,10 +806,18 @@ export function Visits() {
       )}
       {doctor && accepted && (
         <>
-          <Btn icon={Stethoscope} onPress={() => go('exam', p)}>
+          {!canComplete(a, d) && (
+            <Muted>
+              Chỉ có thể khám từ {a.hour} ngày {date(a.day)}.
+            </Muted>
+          )}
+          <Btn disabled={!canComplete(a, d)} icon={Stethoscope} onPress={() => go('exam', p)}>
             Bắt đầu khám
           </Btn>
-          <Btn kind="light" onPress={() => go('patient', { id: a.patient })}>
+          <Btn kind="light" onPress={() => go('ai', { id: a.id })}>
+            Tóm tắt trước khám
+          </Btn>
+          <Btn kind="light" onPress={() => go('patient', { id: a.patient, family: a.family_id })}>
             Xem hồ sơ bệnh nhân
           </Btn>
         </>

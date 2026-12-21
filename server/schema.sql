@@ -1,0 +1,34 @@
+CREATE TABLE IF NOT EXISTS accounts (
+ id serial PRIMARY KEY, name text NOT NULL, email text UNIQUE NOT NULL, phone text DEFAULT '',
+ role text NOT NULL CHECK(role in ('patient','doctor','admin')), password text NOT NULL, active boolean DEFAULT true,
+ info jsonb NOT NULL DEFAULT '{}');
+CREATE TABLE IF NOT EXISTS sessions (
+ token text PRIMARY KEY, owner int REFERENCES accounts, expires timestamptz DEFAULT now()+interval '7 days');
+CREATE TABLE IF NOT EXISTS specialties (id serial PRIMARY KEY, name text UNIQUE NOT NULL, active boolean DEFAULT true);
+CREATE TABLE IF NOT EXISTS doctors (
+ id int PRIMARY KEY REFERENCES accounts, specialty int REFERENCES specialties, fee int NOT NULL CHECK(fee>=0),
+ years int DEFAULT 5, photo int DEFAULT 0, rating numeric DEFAULT 4.8, bio text DEFAULT '', visible boolean DEFAULT true);
+CREATE TABLE IF NOT EXISTS slots (
+ id serial PRIMARY KEY, doctor int REFERENCES doctors NOT NULL, day text NOT NULL CHECK(day ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'),
+ hour text NOT NULL CHECK(hour ~ '^([01][0-9]|2[0-3]):(00|30)$'), enabled boolean DEFAULT true, UNIQUE(doctor,day,hour));
+CREATE TABLE IF NOT EXISTS appointments (
+ id serial PRIMARY KEY, slot int REFERENCES slots NOT NULL, patient int REFERENCES accounts NOT NULL, booked_by int REFERENCES accounts,
+ status text NOT NULL DEFAULT 'pending' CHECK(status IN ('held','pending','confirmed','completed','rejected','cancelled','expired')),
+ symptoms text DEFAULT '', reason text DEFAULT '', fee int NOT NULL, method text DEFAULT 'counter', payment text DEFAULT 'unpaid'
+ CHECK(payment IN ('unpaid','paid','refund_pending','refunded','failed')), expires timestamptz, created timestamptz DEFAULT now(), request_id text UNIQUE);
+CREATE UNIQUE INDEX IF NOT EXISTS booked_once ON appointments(slot) WHERE status IN ('held','pending','confirmed','completed');
+CREATE TABLE IF NOT EXISTS events (id serial PRIMARY KEY, appointment int REFERENCES appointments, actor int REFERENCES accounts, action text NOT NULL, created timestamptz DEFAULT now());
+CREATE TABLE IF NOT EXISTS encounters (id serial PRIMARY KEY, appointment int UNIQUE REFERENCES appointments, diagnosis text NOT NULL, notes text NOT NULL, drugs jsonb DEFAULT '[]', follow_up text DEFAULT '', created timestamptz DEFAULT now());
+CREATE TABLE IF NOT EXISTS messages (id serial PRIMARY KEY, sender int REFERENCES accounts, recipient int REFERENCES accounts, content text, attachment jsonb, created timestamptz DEFAULT now());
+CREATE TABLE IF NOT EXISTS notifications (id serial PRIMARY KEY, owner int REFERENCES accounts, title text, body text, appointment int REFERENCES appointments, seen boolean DEFAULT false, created timestamptz DEFAULT now());
+CREATE TABLE IF NOT EXISTS personal (id serial PRIMARY KEY, owner int REFERENCES accounts, kind text NOT NULL, content jsonb NOT NULL, created timestamptz DEFAULT now());
+CREATE TABLE IF NOT EXISTS promos (id serial PRIMARY KEY, code text UNIQUE NOT NULL, percent int CHECK(percent BETWEEN 1 AND 100), active boolean DEFAULT true);
+CREATE TABLE IF NOT EXISTS reviews (id serial PRIMARY KEY, owner int REFERENCES accounts, score int CHECK(score BETWEEN 1 AND 5), content text, reply text DEFAULT '', created timestamptz DEFAULT now());
+CREATE TABLE IF NOT EXISTS reports (id serial PRIMARY KEY, owner int REFERENCES accounts, title text, content text, created timestamptz DEFAULT now());
+-- This schema is server-only. No direct client grants when installed in a Supabase project.
+DO $$ DECLARE t text;
+BEGIN
+FOREACH t IN ARRAY ARRAY['accounts','sessions','specialties','doctors','slots','appointments','events','encounters','messages','notifications','personal','promos','reviews','reports'] LOOP
+ EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY',t);
+END LOOP;
+END $$;

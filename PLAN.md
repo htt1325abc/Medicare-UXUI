@@ -68,6 +68,14 @@ Giữ bảng màu gốc. Dùng xanh #006DA5 cho nút chính, #069ACA cho điểm
 
 ## 3. Kiến trúc và cơ sở dữ liệu
 
+### Bản chạy một ngày
+
+Ứng dụng Expo dùng chung mã giao diện trên Android, iOS và web. Máy chủ Node.js chạy API Express, dùng PGlite để lưu PostgreSQL tại chỗ và WebSocket báo cho các phiên đọc lại dữ liệu khi có thay đổi. Có thể cấu hình kết nối PostgreSQL riêng qua DATABASE_URL. Xem [schema đang chạy](server/schema.sql), [xử lý nghiệp vụ](server/service.mjs) và [cách thử trên máy](README.md).
+
+Bảng accounts chứa vai trò, bảng sessions lưu bản băm mã phiên. Một tài khoản có một vai trò chính. Mỗi lịch gắn với bác sĩ thông qua slots. API lọc dữ liệu theo tài khoản. Truy vấn chạy với quyền chủ bảng, nên cần kiểm tra quyền trong API dù các bảng đã bật RLS. Chưa cấu hình tài khoản Supabase, cổng thu tiền, dịch vụ OTP hoặc nhà cung cấp AI bên ngoài.
+
+### Phương án triển khai trên hạ tầng riêng của cơ sở
+
 - **Mobile** dùng React Native, Expo, TypeScript, Expo Router. Dùng TanStack Query cho bộ nhớ đệm và tải lại dữ liệu. Tách nhóm màn theo vai trò, chia sẻ thành phần giao diện và logic lịch hẹn.
 - **Backend** dùng Supabase Auth, PostgreSQL, REST API, Realtime và Storage riêng tư. Đọc dữ liệu theo chính sách từng dòng. Ghi nghiệp vụ nhiều bước bằng hàm PostgreSQL trong giao dịch. Edge Functions xử lý AI, gửi thông báo, tạo phiên thanh toán và nhận webhook. [Hướng dẫn Expo](https://docs.expo.dev/guides/using-supabase/)
 - **Quản trị DB** dùng Supabase Dashboard → Table Editor để xem bảng, thêm dữ liệu thử và SQL Editor để truy vấn. Nhân viên vận hành dùng app Admin theo quyền. Chỉ cấp quyền Dashboard cho người quản trị kỹ thuật. [Quản lý bảng](https://supabase.com/docs/guides/database/tables)
@@ -120,13 +128,8 @@ Tính từ lúc bắt đầu, ưu tiên trải nghiệm trên điện thoại. T
 
 Quỹ thời gian trên là mục tiêu cho bản chạy thử trong ngày. Phát hành chính thức và phê duyệt nhà cung cấp bên ngoài cần đánh giá riêng.
 
-## 7. Thử ngay trên máy
+## 7. Chạy và nghiệm thu
 
-Bản minh họa [React web](demo/app.jsx) và [máy chủ Python](demo/server.py) dùng [SQLite](demo/medicare.sqlite). Máy chủ chỉ lắng nghe trên máy hiện tại. Một bác sĩ, một bệnh nhân giả lập, một ngày mẫu 28/12/2026. Không nhập thông tin thật. Chưa có đăng nhập, thanh toán, AI hoặc kết nối Supabase. Tab đang mở đọc lại dữ liệu mỗi giây.
+Xem [hướng dẫn thực hành](README.md) và [biên bản kiểm tra](TESTING.md). Tài khoản Quản trị có mục Cài đặt → Cơ sở dữ liệu để thêm giờ trực tiếp, xem lịch và nhật ký. Ba vai trò dùng ba phiên riêng. Lịch có một mã MC xuyên suốt từ đặt đến xem kết quả.
 
-Chạy từ thư mục UXUI bằng `python3 demo/server.py`, rồi mở [bản thử](http://127.0.0.1:8765). Đã có sẵn bản React được biên dịch. Khi sửa mã React, chạy `npm run build` trong demo.
-
-1. Chọn giờ chưa có, bấm **Thêm giờ**. Xem dòng mới ở bảng slots và giờ khả dụng trên điện thoại mẫu. Có thể mở medicare.sqlite bằng DB Browser for SQLite để thêm trực tiếp, ví dụ `INSERT INTO slots(time) VALUES ('17:30')` nếu giờ này chưa tồn tại. Lưu thay đổi để app đọc được.
-2. Ở **Bệnh nhân**, chọn giờ và đặt lịch. Mở bảng appointments, kiểm tra mã, slot_id và trạng thái pending. Cột time trong bảng này lấy từ slots.
-3. Chuyển sang **Bác sĩ** hoặc **Quản trị viên**, xác nhận lịch. Trở về **Bệnh nhân** kiểm tra cùng mã đã xác nhận. Thử lại với một giờ khác và từ chối để thấy giờ đó mở lại.
-4. Tải lại trang để kiểm tra dữ liệu vẫn còn. Có thể mở hai tab để xem cập nhật. Chạy `python3 demo/test_server.py -v` để kiểm tra backend với DB tạm riêng.
+Bản thử đầu tiên trong thư mục demo dùng React web và SQLite. Bản chính dùng hai thư mục mobile và server. Dữ liệu của hai bản độc lập.

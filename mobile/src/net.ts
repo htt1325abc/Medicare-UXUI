@@ -1,5 +1,4 @@
 import { Platform } from 'react-native'
-import { NativeModules } from 'react-native'
 import * as SecureStore from 'expo-secure-store'
 export const API =
   process.env.EXPO_PUBLIC_API_URL ||
@@ -7,7 +6,7 @@ export const API =
     ? location.port === '4310'
       ? location.origin
       : 'http://127.0.0.1:4310'
-    : Platform.OS === 'android' && /sdk|emulator/i.test(NativeModules.PlatformConstants?.Model || '')
+    : Platform.OS === 'android' && /sdk|emulator/i.test(Platform.constants.Model || '')
       ? 'http://10.0.2.2:4310'
       : 'http://127.0.0.1:4310')
 export const save = async (key: string, v: string) =>

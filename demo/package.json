@@ -1,0 +1,10 @@
+{
+  "name": "demo-dong-bo",
+  "private": true,
+  "scripts": {
+    "build": "esbuild app.jsx --bundle --minify --legal-comments=eof --outfile=bundle.js",
+    "start": "python3 server.py"
+  },
+  "dependencies": { "react": "19.2.8", "react-dom": "19.2.8" },
+  "devDependencies": { "esbuild": "0.28.2" }
+}

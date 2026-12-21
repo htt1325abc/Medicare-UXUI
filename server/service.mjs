@@ -1,3 +1,4 @@
+import { records, saveDraft, closeDraft, publish } from './records.mjs'
 import { closed, offered, shiftData, advanceOffers, ensureFree, shiftAction } from './shifts.mjs'
 import { aftercare, reminders, validateFollow, dateRange } from './aftercare.mjs'
 import { changeQueue, readQueue } from './queue.mjs'
@@ -105,6 +106,7 @@ async function snapshot(u) {
       )
     : []
   return {
+    ...(await records(u, appointments)),
     ...(await shiftData(u, appointments)),
     ...(await aftercare(u, appointments)),
     me: u,
@@ -187,9 +189,17 @@ async function validatePatient(p, s, ignore = 0) {
     409,
   )
 }
-function extract(text) {
-  const lines = text.split(/(?<=[.!?])\s+|\n/).filter(Boolean)
-  const words = lines.map((l) => new Set(l.toLocaleLowerCase('vi').match(/[\p{L}\d]+/gu)))
+function extract(blocks) {
+  // Retain provenance at the sentence level, including repeated text across different encounters.
+  const lines = blocks.flatMap(({ id, field, text }) =>
+    (text || '')
+      .split(/(?<=[.!?])\s+|\n/)
+      .map((x) => x.trim())
+      .filter(Boolean)
+      .slice(0, 48)
+      .map((sentence) => ({ id, field, sentence })),
+  )
+  const words = lines.map((l) => new Set(l.sentence.toLocaleLowerCase('vi').match(/[\p{L}\d]+/gu)))
   const weights = words.map((w, i) =>
     words.map((v, j) =>
       i === j ? 0 : [...w].filter((x) => v.has(x)).length / Math.sqrt(w.size * v.size || 1),
@@ -207,7 +217,6 @@ function extract(text) {
     .slice(0, 3)
     .sort((a, b) => a.i - b.i)
     .map(({ i }) => lines[i])
-    .join('\n')
 }
 export async function service(op, b = {}, token = '') {
   await advanceOffers()
@@ -417,6 +426,8 @@ export async function service(op, b = {}, token = '') {
       'collect',
       'refund',
       'summary',
+      'saveDraft',
+      'publishResult',
     ].includes(op)
   ) {
     const a = await appointment(id)
@@ -427,21 +438,36 @@ export async function service(op, b = {}, token = '') {
     if (['move', 'cancel'].includes(op) && a.queue_state && a.queue_state !== 'withdrawn')
       check(false, 'Lịch đã được tiếp nhận hoặc ghi vắng. Hãy liên hệ quầy.', 409)
     if (a.affected && ['confirm', 'collect', 'complete'].includes(op)) conflict()
+    if (op === 'saveDraft' || op === 'publishResult') {
+      check(assigned)
+      return op === 'saveDraft' ? saveDraft(a, b) : publish(a, b, u, notify, event)
+    }
     if (op === 'summary') {
       check(assigned && ['confirmed', 'completed'].includes(a.status))
       const history = await rows(
-        'select a.id,e.notes,e.diagnosis from encounters e join appointments a on e.appointment=a.id join slots s on s.id=a.slot where a.patient=$1 and s.doctor=$2 and a.family_id is not distinct from $3::int order by s.day desc,s.hour desc limit 3',
+        'select a.id,e.notes,e.diagnosis from encounters e join appointments a on e.appointment=a.id join slots s on s.id=a.slot where a.patient=$1 and s.doctor=$2 and a.family_id is not distinct from $3::int and (s.day,s.hour,a.id)<($4,$5,$6) order by s.day desc,s.hour desc limit 3',
         a.patient,
         u.id,
         a.family_id,
+        a.day,
+        a.hour,
+        a.id,
       )
-      const input =
-        b.mode === 'draft'
-          ? need(b.notes, 2000)
-          : [a.symptoms, ...history.map((r) => r.diagnosis + '. ' + r.notes)].join('\n')
+      const draft = b.mode === 'draft'
+      const quotes = extract(
+        draft
+          ? [{ id, field: 'draft', text: need(b.notes, 2000) }]
+          : [
+              { id, field: 'symptoms', text: a.symptoms },
+              ...history.flatMap((r) =>
+                ['diagnosis', 'notes'].map((field) => ({ id: r.id, field, text: r[field] })),
+              ),
+            ],
+      )
       return {
-        summary: extract(input) || 'Chưa có thông tin để tóm tắt.',
-        sources: b.mode === 'draft' ? [] : history.map((r) => r.id),
+        summary: quotes.map((q) => q.sentence).join('\n') || 'Chưa có thông tin để tóm tắt.',
+        quotes,
+        sources: draft ? [] : history.map((r) => r.id),
       }
     }
     if (op === 'release' || op === 'pay') {
@@ -472,6 +498,7 @@ export async function service(op, b = {}, token = '') {
     } else if (op === 'move') {
       check(mine || admin)
       if (!['confirmed', 'pending'].includes(a.status)) conflict()
+      if (b.version != null && !a.affected) conflict()
       if (a.affected) {
         check(mine, 'Chờ người bệnh chọn giờ mới.', 409)
         if (b.version != null)
@@ -528,6 +555,7 @@ export async function service(op, b = {}, token = '') {
         str(b.follow),
         str(b.lab, 2000),
       )
+      await closeDraft(a, b)
       if (b.starts || b.ends) {
         dateRange(b.starts, b.ends || b.starts, today(1), today(365))
         await rows(

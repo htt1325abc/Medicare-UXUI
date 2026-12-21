@@ -133,3 +133,16 @@ ALTER TABLE time_off ENABLE ROW LEVEL SECURITY;
 ALTER TABLE change_requests ENABLE ROW LEVEL SECURITY;
 ALTER TABLE waitlist_entries ENABLE ROW LEVEL SECURITY;
 ALTER TABLE slot_offers ENABLE ROW LEVEL SECURITY;
+
+CREATE TABLE IF NOT EXISTS encounter_drafts (
+ appointment int PRIMARY KEY REFERENCES appointments, version int NOT NULL CHECK(version>0),
+ content jsonb NOT NULL, updated timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE encounters ADD COLUMN IF NOT EXISTS due text;
+CREATE TABLE IF NOT EXISTS result_versions (
+ appointment int REFERENCES encounters(appointment), version int CHECK(version>0), content text NOT NULL,
+ author int NOT NULL REFERENCES doctors, published timestamptz NOT NULL DEFAULT now(),
+ PRIMARY KEY(appointment,version)
+);
+ALTER TABLE encounter_drafts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE result_versions ENABLE ROW LEVEL SECURITY;

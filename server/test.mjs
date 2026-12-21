@@ -418,6 +418,7 @@ test('weekly shifts, approved leave, protected original, patient-selected altern
   assert.equal((await one('select slot from appointments where id=$1', id)).slot, a.slot)
   await call('propose', { id, slots: [slot] }, admin)
   await call('move', { id, slot, version: 3 }, patient)
+  await assert.rejects(call('move', { id, slot: a.slot, version: 3 }, patient), /Lịch đã thay đổi/)
   assert.equal((await one('select slot from appointments where id=$1', id)).slot, slot)
   assert.ok(
     (
@@ -460,4 +461,51 @@ test('exclusive waitlist, decline, transfer under race and advance on expiry', a
       await call('hold', { id: slot, key: 'released' }, patient)
     }
   }
+})
+
+test('draft recovery, concurrent editor conflict, same-person citations and idempotent publication', async (t) => {
+  const id = await activeExam(t, 5)
+  const b = { id, version: 0, content: { diagnosis: 'Phiếu 1', notes: 'Mẫu chưa ký', drugs: [] } }
+  await assert.rejects(call('saveDraft', b, other))
+  const editor = await login('doctor')
+  const r = await Promise.all([
+    call('saveDraft', b, doctor),
+    call('saveDraft', { ...b, content: { ...b.content, notes: 'Khác' } }, editor),
+  ])
+  assert.equal(r[0].version, 1)
+  assert.equal(r[1].conflict, true)
+  assert.equal((await data(editor)).drafts[0].content.notes, b.content.notes)
+  for (const token of [admin, patient, other]) assert.deepEqual((await data(token)).drafts, [])
+  const ai = await call('summary', { id }, doctor)
+  assert.ok(ai.quotes.length > 0)
+  for (const q of ai.quotes) {
+    const src = await one(
+      'select a.family_id,a.patient,a.symptoms,s.doctor,e.notes,e.diagnosis from appointments a join slots s on s.id=a.slot left join encounters e on e.appointment=a.id where a.id=$1',
+      q.id,
+    )
+    assert.ok(src[q.field].includes(q.sentence))
+    assert.deepEqual([src.patient, src.family_id, src.doctor], [1, null, 2])
+  }
+  const done = { id, ...b.content, due: today(3) }
+  await assert.rejects(call('complete', done, doctor), /nháp/)
+  await call('complete', { ...done, version: 1 }, editor)
+  assert.equal((await data(doctor)).drafts.length, 0)
+  assert.equal((await data(admin)).counts.pending, 1)
+  const release = { id, version: 0, reviewed: true, content: 'Kết quả riêng' }
+  await assert.rejects(call('publishResult', release, other))
+  await assert.rejects(call('publishResult', { ...release, reviewed: false }, doctor))
+  await Promise.all([call('publishResult', release, doctor), call('publishResult', release, editor)])
+  await assert.rejects(call('publishResult', { ...release, content: 'Xung đột' }, doctor))
+  assert.equal(
+    (await data(patient)).notices.filter((n) => n.appointment === id && n.title === 'Có kết quả bổ sung')
+      .length,
+    1,
+  )
+  await call('publishResult', { ...release, version: 1, content: 'Bản điều chỉnh' }, doctor)
+  assert.deepEqual(
+    (await data(patient)).versions.map((v) => v.version),
+    [2, 1],
+  )
+  assert.equal((await data(admin)).counts.pending, 0)
+  for (const token of [admin, other, second]) assert.equal((await data(token)).versions.length, 0)
 })

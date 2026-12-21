@@ -738,7 +738,8 @@ export function Visits() {
               key={x.id}
               onPress={async () => {
                 await run('seen', { id: x.id })
-                if (x.appointment) go('detail', { id: x.appointment })
+                if (x.appointment && x.title === 'Có kết quả bổ sung') go('result', { id: x.appointment })
+                else if (x.appointment) go('detail', { id: x.appointment })
                 else if (x.title === 'Đã có giờ trống') go('shifts')
                 else if (x.title === 'Tin nhắn mới') tab('consult')
               }}

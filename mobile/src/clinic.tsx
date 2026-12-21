@@ -1,4 +1,4 @@
-import { Dates } from './aftercare'
+import { Exam, Quotes } from './records'
 import { canComplete } from './schedule'
 import React, { useState, useRef, useEffect } from 'react'
 import { View, ScrollView, Platform } from 'react-native'
@@ -12,10 +12,6 @@ import {
   Paperclip,
   MessageCircle,
   UserRound,
-  Stethoscope,
-  Plus,
-  Trash2,
-  Pill as Drug,
   FileText,
   CalendarDays,
 } from 'lucide-react-native'
@@ -194,16 +190,6 @@ export function Clinic() {
     [filter, F] = useState('Tất cả'),
     [selected, S] = useState(p.id || 0),
     [summary, U] = useState<Row>()
-  const [diagnosis, D] = useState(p.diagnosis || ''),
-    [notes, N] = useState(p.notes || ''),
-    [starts, setStart] = useState(p.starts || ''),
-    [ends, setEnd] = useState(p.ends || ''),
-    [follow, H] = useState(p.follow || ''),
-    [drugs, G] = useState<Row[]>(p.drugs || []),
-    [drug, A] = useState(''),
-    [dose, B] = useState('')
-  const [lab, Lab] = useState(p.lab || '')
-  const exam = { starts, ends, lab, diagnosis, notes, follow, drugs, id: p.id }
   const visits = d.appointments.filter((x) => ['confirmed', 'completed'].includes(x.status))
   if (s === 'chat') return <Chat />
   if (s === 'video') return <Call />
@@ -437,18 +423,7 @@ export function Clinic() {
         <Btn disabled={!a} onPress={async () => U(await run('summary', { id: selected }))}>
           Tóm tắt hồ sơ
         </Btn>
-        {summary && (
-          <Card>
-            <Pill>Bản nháp · TextRank</Pill>
-            <T>{summary.summary}</T>
-            <Muted>Nguồn · Lý do khám MC-{selected}</Muted>
-            {summary.sources.map((id: number) => (
-              <Link key={id} onPress={() => go('result', { id })}>
-                Mở kết quả MC-{id}
-              </Link>
-            ))}
-          </Card>
-        )}
+        {summary && <Quotes summary={summary} />}
         {a && canComplete(a, d) && (
           <Btn kind="light" onPress={() => go('exam', { id: selected })}>
             Viết ghi chú sau khám
@@ -457,112 +432,5 @@ export function Clinic() {
       </Page>
     )
   }
-  const a = byId(visits, p.id)
-  if (!a || !canComplete(a, d))
-    return (
-      <Page title="Khám bệnh">
-        <Empty>Lịch khám chưa đủ điều kiện.</Empty>
-      </Page>
-    )
-  if (s === 'drugs')
-    return (
-      <Page
-        title="Kê đơn thuốc"
-        footer={
-          <Btn disabled={!!(drug || dose)} onPress={() => go('exam', exam, true)}>
-            Lưu đơn thuốc
-          </Btn>
-        }
-      >
-        <T w={700} s={17}>
-          {a.patient_name}
-        </T>
-        {drugs.map((x, i) => (
-          <Card key={i}>
-            <Menu
-              icon={Drug}
-              title={x.name}
-              sub={x.dose}
-              end={
-                <IconBtn icon={Trash2} label="Xóa thuốc" onPress={() => G(drugs.filter((_, k) => k !== i))} />
-              }
-            />
-          </Card>
-        ))}
-        <Card>
-          <Field label="Tên thuốc" value={drug} onChange={A} />
-          <Field label="Cách dùng do bác sĩ chỉ định" value={dose} onChange={B} multi />
-          <Btn
-            kind="light"
-            disabled={!drug.trim() || !dose.trim()}
-            icon={Plus}
-            onPress={() => {
-              G([...drugs, { name: drug, dose }])
-              A('')
-              B('')
-            }}
-          >
-            Thêm vào đơn
-          </Btn>
-        </Card>
-      </Page>
-    )
-  return (
-    <Page
-      title="Hoàn tất khám"
-      footer={
-        <Btn
-          disabled={!notes.trim() || !diagnosis.trim()}
-          onPress={async () => {
-            if (await run('complete', exam, 'Đã phát hành kết quả')) tab('visits', { filter: 'completed' })
-          }}
-        >
-          Ký xác nhận và hoàn tất khám
-        </Btn>
-      }
-    >
-      <Card>
-        <KV k="Bệnh nhân" v={a.patient_name} />
-        <KV k="Lý do" v={a.symptoms} />
-      </Card>
-      <Field label="Chẩn đoán" value={diagnosis} onChange={D} />
-      <Field label="Kết luận và hướng dẫn" value={notes} onChange={N} multi />
-      <Btn
-        kind="light"
-        disabled={!notes.trim()}
-        icon={Sparkles}
-        onPress={async () => U(await run('summary', { id: p.id, mode: 'draft', notes }))}
-      >
-        Rút gọn lời dặn
-      </Btn>
-      {summary && (
-        <Card>
-          <Muted>Bản nháp, cần bác sĩ kiểm tra</Muted>
-          <T>{summary.summary}</T>
-          <Link
-            onPress={() => {
-              N(summary.summary)
-              U(undefined)
-            }}
-          >
-            Sử dụng bản nháp
-          </Link>
-        </Card>
-      )}
-      <Card>
-        <Menu
-          title="Đơn thuốc"
-          icon={Drug}
-          sub={drugs.length + ' loại thuốc'}
-          onPress={() => go('drugs', exam, true)}
-        />
-      </Card>
-      <Field label="Kết quả xét nghiệm (nếu có)" value={lab} onChange={Lab} multi />
-      <Card>
-        <Section>Hẹn tái khám · tùy chọn</Section>
-        <Dates optional start={starts} end={ends} setStart={setStart} setEnd={setEnd} />
-        <Field label="Ghi chú tái khám" value={follow} onChange={H} placeholder="Lời dặn thêm" />
-      </Card>
-    </Page>
-  )
+  return <Exam key={p.id} />
 }

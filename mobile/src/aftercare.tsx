@@ -32,12 +32,14 @@ export function Dates({
   end,
   setStart,
   setEnd,
+  preset,
   optional = false,
 }: {
   start: string
   end: string
   setStart: (v: string) => void
   setEnd: (v: string) => void
+  preset?: (starts: string, ends: string) => void
   optional?: boolean
 }) {
   const { data: d } = useApp()
@@ -49,6 +51,7 @@ export function Dates({
             key={n}
             on={optional ? start === later(d.day, n) : end === later(d.day, n - 1) && start === d.day}
             onPress={() => {
+              if (preset) return preset(later(d.day, n), '')
               setStart(optional ? later(d.day, n) : d.day)
               setEnd(optional ? '' : later(d.day, n - 1))
             }}
@@ -60,6 +63,7 @@ export function Dates({
         {optional && !!(start || end) && (
           <Link
             onPress={() => {
+              if (preset) return preset('', '')
               setStart('')
               setEnd('')
             }}

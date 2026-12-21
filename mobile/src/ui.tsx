@@ -44,6 +44,9 @@ export type State = {
   rooms: Row[]
   queue: Row[]
   queueStats: Row[]
+  drafts: Row[]
+  versions: Row[]
+  counts: Row | null
   templates: Row[]
   waiting: Row[]
   leave: Row[]
@@ -70,6 +73,7 @@ type Scope = {
   tab: Nav
   back: () => void
   run: (op: string, p?: Row, msg?: string) => Promise<any>
+  writeDraft: (b: Row) => Promise<Row>
   refresh: () => void
   toast: (text: string) => void
   busy: boolean
@@ -306,6 +310,7 @@ export function Field({
   keyboardType,
   autoFocus,
   editable = true,
+  maxLength,
 }: any) {
   const [hide, set] = useState(!!secret),
     [focus, F] = useState(false)
@@ -326,6 +331,7 @@ export function Field({
       >
         {I && <I size={19} color={c.blue} />}
         <TextInput
+          maxLength={maxLength}
           editable={editable}
           accessibilityLabel={label || placeholder}
           value={String(value ?? '')}
@@ -478,7 +484,7 @@ export function KV({ k, v }: any) {
     <View style={[row, { alignItems: 'flex-start' }]}>
       <Muted style={{ flex: 1 }}>{k}</Muted>
       <T s={13} w={600} style={{ textAlign: 'right', flex: 1.6 }}>
-        {v || '—'}
+        {v === 0 ? '0' : v || '—'}
       </T>
     </View>
   )

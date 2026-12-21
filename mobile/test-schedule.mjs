@@ -80,3 +80,11 @@ test('checked-in patient keeps ticket after appointment hour, ahead of future bo
   assert.equal(nextVisit([waiting, called, future], now), future)
   assert.ok(!canComplete(called, now))
 })
+test('closed shifts never appear as the next visit, ticket or collectible', () => {
+  const affected = { ...visit('09:30'), affected: true }
+  const open = visit('11:00')
+  assert.equal(nextVisit([affected, open], now), open)
+  assert.equal(currentTicket([affected], now), undefined)
+  assert.ok(!collectible(affected))
+  assert.ok(!upcoming(affected, now))
+})

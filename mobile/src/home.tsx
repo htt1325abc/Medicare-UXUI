@@ -1,3 +1,4 @@
+import { PendingResults } from './records'
 import { ShiftLink } from './shifts'
 import { QueueTicket } from './queue'
 import { currentTicket } from './schedule'
@@ -635,6 +636,7 @@ function DoctorHome() {
         )
       })}
       <View style={rule} />
+      <PendingResults />
       <ShiftLink />
       <Menu title="Lịch làm việc" icon={CalendarCheck2} onPress={() => go('schedule', { id: d.me.id })} />
       <Menu title="Trợ lý AI" icon={Sparkles} onPress={() => go('ai', next ? { id: next.id } : {})} />
@@ -769,6 +771,7 @@ function AdminHome() {
         sub={d.follows.filter((f) => !f.next_id && f.ends >= d.day).length + ' đề xuất còn hạn'}
         onPress={() => go('aftercare')}
       />
+      <PendingResults />
       <ShiftLink />
       <Menu title="Quản lý bác sĩ" icon={Stethoscope} onPress={() => tab('doctors')} />
     </Page>

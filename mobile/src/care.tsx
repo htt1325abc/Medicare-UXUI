@@ -67,6 +67,7 @@ const articles = [
     'Nếu có hẹn tái khám, ghi lại ngày và đặt giờ với bác sĩ. Kiểm tra trạng thái xác nhận trong mục Lịch hẹn.',
   ],
 ]
+import { Supplements } from './records'
 import { FollowCard } from './aftercare'
 export function Care() {
   const { data: d, screen: s, p, go, run, toast } = useApp()
@@ -172,6 +173,7 @@ export function Care() {
                   <T>{result.notes}</T>
                   {!!result.follow_up && <KV k="Tái khám" v={result.follow_up} />}
                 </Card>
+                <Supplements a={a} e={result} />
                 {d.follows
                   .filter((f) => f.origin === a.id)
                   .map((f) => (

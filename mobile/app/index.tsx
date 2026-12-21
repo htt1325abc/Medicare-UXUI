@@ -269,7 +269,21 @@ function App() {
     screen === 'doctor' || (!token && ['login', 'start', 'intro1', 'intro2', 'intro3'].includes(screen))
   return (
     <Context.Provider
-      value={{ data: data!, screen, memory, p, go, tab, back, run, refresh: refetch, toast, busy, logout }}
+      value={{
+        writeDraft: (b: Row) => request('saveDraft', b, token || ''),
+        data: data!,
+        screen,
+        memory,
+        p,
+        go,
+        tab,
+        back,
+        run,
+        refresh: refetch,
+        toast,
+        busy,
+        logout,
+      }}
     >
       <View style={{ flex: 1, alignItems: 'center', backgroundColor: '#E1EEED' }}>
         <View style={{ flex: 1, width: '100%', maxWidth: 520, backgroundColor: c.bg }}>

@@ -1,4 +1,5 @@
 import { createHash, timingSafeEqual } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 
 export const team = process.env.RENDER === 'true' || process.env.TEAM_DEMO === '1'
 const secret = process.env.TEAM_CODE || ''
@@ -38,7 +39,13 @@ export function postgresConfig(connectionString) {
     user: decodeURIComponent(url.username),
     password: decodeURIComponent(url.password),
     database: decodeURIComponent(url.pathname.slice(1)) || 'postgres',
-    ssl: { rejectUnauthorized: true },
+    ssl: {
+      rejectUnauthorized: true,
+      // Only trust the Supabase project CA for their shared pooler hosts.
+      ...(url.hostname.endsWith('.pooler.supabase.com')
+        ? { ca: readFileSync(new URL('./supabase-ca.crt', import.meta.url), 'utf8') }
+        : {}),
+    },
     onConnect: async (client) => {
       await client.query('SET search_path TO medicare')
     },

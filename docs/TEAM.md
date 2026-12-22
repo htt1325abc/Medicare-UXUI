@@ -20,6 +20,8 @@ Bản nhóm yêu cầu mã mời để đăng nhập hoặc tạo tài khoản b
 
 ## Kiểm tra sau triển khai
 
+Máy chủ xác minh tên miền và chứng chỉ của Session pooler bằng [Supabase Root 2021 CA](https://supabase-downloads.s3-ap-southeast-1.amazonaws.com/prod/ssl/prod-ca-2021.crt). Chứng chỉ gốc công khai trong `server/supabase-ca.crt` hết hạn ngày 26/04/2031. Khi Supabase thay CA, tải bản mới từ **Database → Settings → SSL configuration → Download certificate** và cập nhật file này trước khi triển khai lại.
+
 Từ thư mục gốc với Node 24 và các gói server đã cài, đặt TEAM_URL thành URL HTTPS và nhập mã qua lời nhắc ẩn trong Bash.
 
 ```bash

@@ -49,6 +49,7 @@ import {
 } from './ui'
 import { collectible } from './schedule'
 import { Chart } from './home'
+import { DoctorPortrait, type PortraitDraft } from './doctor-portrait'
 import { DayStrip, payments } from './visits'
 import { download } from './clinic'
 function TableBrowser() {
@@ -154,6 +155,8 @@ function TableBrowser() {
 export function Office() {
   const { screen: s, data: d, p, go, back, run, toast } = useApp()
   const doc = byId(d.doctors, p.id)
+  const [portrait, setPortrait] = useState<PortraitDraft>(undefined)
+  const [picking, setPicking] = useState(false)
   const [name, N] = useState(doc?.name || ''),
     [sp, S] = useState(doc?.specialty || d.specialties[0]?.id),
     [email, E] = useState(''),
@@ -180,10 +183,23 @@ export function Office() {
         title={doc ? 'Chỉnh sửa bác sĩ' : 'Thêm bác sĩ'}
         footer={
           <Btn
+            disabled={picking}
             onPress={async () => {
               const r = await run(
                 'doctor',
-                { id: p.id, name, email, phone, password: pass, specialty: sp, fee, years, bio, visible },
+                {
+                  id: p.id,
+                  name,
+                  email,
+                  phone,
+                  password: pass,
+                  specialty: sp,
+                  fee,
+                  years,
+                  bio,
+                  visible,
+                  portrait: portrait === null ? null : portrait?.base64,
+                },
                 'Đã lưu bác sĩ',
               )
               if (r) doc ? back() : go('schedule', { id: r.id }, true)
@@ -193,6 +209,14 @@ export function Office() {
           </Btn>
         }
       >
+        <DoctorPortrait
+          name={name}
+          photo={doc?.photo}
+          draft={portrait}
+          onChange={setPortrait}
+          picking={picking}
+          onPicking={setPicking}
+        />
         <Card>
           <Field label="Họ và tên" value={name} onChange={N} />
           <T w={600}>Chuyên khoa</T>

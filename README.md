@@ -47,6 +47,12 @@ Tại màn giới thiệu, nhấn **Đăng nhập → Dùng thử theo vai trò*
 
 Mật khẩu khởi tạo cho dữ liệu mẫu là `Medicare2026!`. Ba nút trải nghiệm dùng thông tin này. Nếu đã đổi mật khẩu, hãy đăng nhập bằng biểu mẫu. Mã khôi phục tài khoản bệnh nhân hiển thị ngay trong bản thử.
 
+## Ảnh đại diện bác sĩ
+
+Đăng nhập bằng Super admin hoặc Quản lý. Vào **Bác sĩ → Thêm → Chọn ảnh**, hoặc mở hồ sơ bác sĩ và chọn **Chỉnh sửa → Đổi ảnh**. Dùng **Gỡ ảnh** để chuyển sang chữ viết tắt của tên. **Hoàn tác** trả về ảnh đang lưu. Chọn **Lưu bác sĩ** để áp dụng cho các phiên đang mở.
+
+Ảnh JPG, PNG và WebP tối đa 5 MB và 32 megapixel. Chọn ảnh có khuôn mặt ở giữa vì app cắt vuông theo tâm. Máy chủ chỉ giữ bản JPEG 360 × 360 px trong bảng `doctor_photos` của PostgreSQL. Bản thử nhóm cho phép người có mã mời vào vai trò quản trị nên chỉ dùng ảnh minh họa.
+
 ## Thử trong vài phút
 
 1. Mở ba tab và đăng nhập bằng ba vai trò trên. Tại **Quản trị → Tổng quan → Tiếp nhận hôm nay**, cuộn xuống cuối và chọn **Tạo hoặc mở lịch mẫu giờ này**. Nút dành cho Super admin của bản thử cục bộ hoặc bản nhóm. Thao tác tạo lịch đã xác nhận với tài khoản mẫu vào mốc 00 hoặc 30 phút vừa qua. Nếu giờ đã kín, chọn lịch xác nhận khác của đúng bác sĩ hoặc thử lại vào mốc tiếp theo.

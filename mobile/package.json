@@ -7,7 +7,7 @@
     "start": "expo start",
     "web": "expo start --web",
     "android": "expo run:android",
-    "export": "expo export --platform web --max-workers 2",
+    "export": "expo export --platform web --max-workers 2 --clear",
     "check": "tsc --noEmit",
     "test": "node --test test-schedule.mjs"
   },

@@ -5,6 +5,7 @@ import { aftercare, reminders, validateFollow, dateRange } from './aftercare.mjs
 import { changeQueue, readQueue } from './queue.mjs'
 import { rows, one, digest, verify, today, clock, schedule, ensureRooms } from './db.mjs'
 import { randomBytes, randomInt } from 'node:crypto'
+import { saveDoctorPhoto } from './doctor-photo.mjs'
 export const check = (ok, message = 'Bạn không có quyền thực hiện thao tác này.', code = 403) => {
   if (!ok) throw Object.assign(new Error(message), { status: code })
 }
@@ -78,8 +79,18 @@ async function snapshot(u) {
       }
     }
   const doctors = await rows(
-    `select d.*,a.name,sp.name as specialty_name from doctors d join accounts a on a.id=d.id join specialties sp on sp.id=d.specialty where a.active ${admin ? '' : doctor ? 'and (d.visible and sp.active or d.id=' + u.id + ')' : 'and d.visible and sp.active'} order by d.id`,
+    `select d.*,a.name,sp.name as specialty_name,p.version as portrait
+     from doctors d join accounts a on a.id=d.id join specialties sp on sp.id=d.specialty
+     left join doctor_photos p on p.doctor=d.id
+     where a.active and ($1 or (d.visible and sp.active) or d.id=$2) order by d.id`,
+    admin,
+    u.id,
   )
+  // Send only a revision with the directory, never image bytes on each refresh.
+  for (const d of doctors) {
+    if (d.portrait) d.photo = d.portrait
+    delete d.portrait
+  }
   const patients = patient
     ? []
     : await rows(
@@ -295,6 +306,18 @@ export async function service(op, b = {}, token = '') {
     manager = admin && price(u)
   const id = Number(b.id) || 0
   if (op === 'data') return snapshot(u)
+  if (op === 'doctorPhoto') {
+    const photo = await one(
+      `select p.jpeg from doctor_photos p join doctors d on p.doctor=d.id
+       join accounts a on a.id=d.id join specialties sp on sp.id=d.specialty
+       where p.version=$1 and a.active and ($2 or (d.visible and sp.active) or d.id=$3)`,
+      need(b.version),
+      admin,
+      u.id,
+    )
+    check(photo, 'Ảnh bác sĩ không còn khả dụng.', 404)
+    return { uri: 'data:image/jpeg;base64,' + Buffer.from(photo.jpeg).toString('base64') }
+  }
   if (['planReminder', 'stopReminder', 'logReminder'].includes(op)) return reminders(op, b, u)
   if (
     [
@@ -670,7 +693,12 @@ export async function service(op, b = {}, token = '') {
       400,
     )
     if (id) {
-      await rows("update accounts set name=$1 where id=$2 and role='doctor'", need(b.name), id)
+      const updated = await one(
+        "update accounts set name=$1 where id=$2 and role='doctor' returning id",
+        need(b.name),
+        id,
+      )
+      check(updated, 'Không tìm thấy bác sĩ.', 404)
       await rows(
         'update doctors set specialty=$1,fee=$2,years=$3,bio=$4,visible=$5 where id=$6',
         b.specialty,
@@ -680,6 +708,7 @@ export async function service(op, b = {}, token = '') {
         !!b.visible,
         id,
       )
+      await saveDoctorPhoto(id, b.portrait)
       return { id }
     }
     check(str(b.password).length >= 8, 'Mật khẩu cần ít nhất 8 ký tự.', 400)
@@ -691,7 +720,7 @@ export async function service(op, b = {}, token = '') {
       digest(str(b.password)),
     )
     await rows(
-      'insert into doctors(id,specialty,fee,years,bio,visible) values($1,$2,$3,$4,$5,$6)',
+      'insert into doctors(id,specialty,fee,years,bio,visible,photo) values($1,$2,$3,$4,$5,$6,null)',
       a.id,
       b.specialty,
       fee,
@@ -699,6 +728,7 @@ export async function service(op, b = {}, token = '') {
       str(b.bio),
       !!b.visible,
     )
+    await saveDoctorPhoto(a.id, b.portrait)
     await ensureRooms()
     return a
   }

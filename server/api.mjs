@@ -63,6 +63,7 @@ app.use('/api', (req, res, next) => {
   if (req.method === 'OPTIONS') return res.sendStatus(204)
   next()
 })
+app.post('/api/doctor', express.json({ limit: '7mb' }))
 app.use('/api', express.json({ limit: '3mb' }))
 app.use((err, req, res, next) =>
   res.status(err.status === 413 ? 413 : 400).json({ error: 'Dữ liệu không hợp lệ.' }),
@@ -74,7 +75,7 @@ app.post('/api/:op', async (req, res) => {
       service(op, req.body || {}, req.get('authorization')?.replace(/^Bearer /, '') || ''),
     )
     res.json(result)
-    if (!['data', 'tables', 'summary', 'file', 'login', 'teamLogin', 'logout', 'otp'].includes(op))
+    if (!['data', 'tables', 'summary', 'file', 'doctorPhoto', 'login', 'teamLogin', 'logout', 'otp'].includes(op))
       for (const c of ws.clients) if (c.user && c.readyState === 1) c.send('refresh')
   } catch (e) {
     if (e.code === '23505')

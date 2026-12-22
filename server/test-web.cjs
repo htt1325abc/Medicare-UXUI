@@ -47,6 +47,59 @@ const shot = async (p, name) => {
       session(360, 'Bác sĩ'),
       session(430, 'Quản trị'),
     ])
+    if (process.argv.includes('--portraits')) {
+      await click(a, 'Bác sĩ')
+      await click(a, 'BS. Nguyễn Văn Minh')
+      await click(a, 'Chỉnh sửa')
+      await see(a, 'Ảnh đại diện')
+      await a.setViewportSize({ width: 360, height: 812 })
+      await shot(a, 'portrait-original')
+      await click(a, 'Gỡ ảnh')
+      await see(a, 'Ảnh sẽ được gỡ khi lưu.')
+      await click(a, 'Hoàn tác')
+      const choosePortrait = async (label, file) => {
+        const fc = a.waitForEvent('filechooser')
+        await click(a, label)
+        await (await fc).setFiles(require('node:path').join(__dirname, '../mobile/assets', file))
+        await see(a, 'Ảnh mới chưa được lưu.')
+      }
+      await choosePortrait('Đổi ảnh', 'p-094.jpg')
+      await shot(a, 'portrait-preview')
+      const img = (page) => page.locator('img[src^="data:image/jpeg;base64,"]').first()
+      await click(p, 'Tìm bác sĩ, chuyên khoa')
+      await click(d, 'Cá nhân')
+      await click(a, 'Lưu bác sĩ')
+      await see(a, 'Hồ sơ bác sĩ')
+      for (const page of [a, p, d]) await img(page).waitFor({ state: 'attached' })
+      await shot(a, 'portrait-saved')
+      await p.reload()
+      await click(p, 'Tìm bác sĩ, chuyên khoa')
+      await img(p).waitFor({ state: 'attached' })
+      await click(a, 'Chỉnh sửa')
+      await click(a, 'Gỡ ảnh')
+      await click(a, 'Lưu bác sĩ')
+      await see(a, 'Hồ sơ bác sĩ')
+      for (const page of [a, p, d]) await img(page).waitFor({ state: 'detached' })
+      await a.getByRole('button', { name: 'Quay lại' }).click()
+      await click(a, '＋ Thêm')
+      await see(a, 'Chọn ảnh')
+      await shot(a, 'portrait-add')
+      await choosePortrait('Chọn ảnh', 'p-068.jpg')
+      for (const [label, value] of [
+        ['Họ và tên', 'Bác sĩ thử ảnh'],
+        ['Số điện thoại', '0991234567'],
+        ['Email đăng nhập', 'test-portrait@medicare.test'],
+        ['Mật khẩu ban đầu', 'PhotoTest123!'],
+      ])
+        await a.getByRole('textbox', { name: label, exact: true }).fill(value)
+      await click(a, 'Lưu bác sĩ')
+      await see(a, 'Lịch làm việc')
+      await see(p, 'BS. Bác sĩ thử ảnh')
+      await img(p).waitFor({ state: 'attached' })
+      assert.deepEqual(errors, [])
+      console.log('Admin photo add, preview, edit, undo, remove, live patient and doctor views passed')
+      return
+    }
     await click(d, 'Hàng chờ hôm nay')
     await click(a, 'Tiếp nhận hôm nay')
     await click(a, 'Tạo hoặc mở lịch mẫu giờ này')

@@ -8,6 +8,10 @@ CREATE TABLE IF NOT EXISTS specialties (id serial PRIMARY KEY, name text UNIQUE 
 CREATE TABLE IF NOT EXISTS doctors (
  id int PRIMARY KEY REFERENCES accounts, specialty int REFERENCES specialties, fee int NOT NULL CHECK(fee>=0),
  years int DEFAULT 5, photo int DEFAULT 0, rating numeric DEFAULT 4.8, bio text DEFAULT '', visible boolean DEFAULT true);
+CREATE TABLE IF NOT EXISTS doctor_photos (
+ doctor int PRIMARY KEY REFERENCES doctors ON DELETE CASCADE,
+ version text UNIQUE NOT NULL, jpeg bytea NOT NULL);
+ALTER TABLE doctor_photos ENABLE ROW LEVEL SECURITY;
 CREATE TABLE IF NOT EXISTS slots (
  id serial PRIMARY KEY, doctor int REFERENCES doctors NOT NULL, day text NOT NULL CHECK(day ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'),
  hour text NOT NULL CHECK(hour ~ '^([01][0-9]|2[0-3]):(00|30)$'), enabled boolean DEFAULT true, UNIQUE(doctor,day,hour));

@@ -509,3 +509,57 @@ test('draft recovery, concurrent editor conflict, same-person citations and idem
   assert.equal((await data(admin)).counts.pending, 0)
   for (const token of [admin, other, second]) assert.equal((await data(token)).versions.length, 0)
 })
+
+test('doctor portraits are private, atomic, versioned and removable', async () => {
+  const sharp = (await import('sharp')).default
+  const sample = sharp({ create: { width: 600, height: 380, channels: 3, background: '#54DEDA' } })
+  const png = (await sample.png().toBuffer()).toString('base64')
+  const webp = (await sample.webp().toBuffer()).toString('base64')
+  const fields = {
+    name: 'BS mẫu',
+    email: 'portrait@medicare.test',
+    password: 'temporary',
+    specialty: 1,
+    fee: 150000,
+    years: 4,
+    visible: true,
+  }
+  const read = (version, token) => call('doctorPhoto', { version }, token)
+  const edit = (changes, token = admin) => call('doctor', { ...fields, ...changes }, token)
+  await call(
+    'staff',
+    { name: 'Quầy ảnh', email: 'photo-desk@medicare.test', level: 'Lễ tân', password: 'Medicare2026!' },
+    admin,
+  )
+  for (const token of [patient, doctor, await login('photo-desk')])
+    await assert.rejects(edit({ portrait: png }, token), { status: 403 })
+  for (const portrait of ['%%%', 'PHN2Zz4=', '/9j/AA==', 'a'.repeat(7_000_000)])
+    await assert.rejects(edit({ portrait }), { status: 400 })
+  assert.equal(await one('select id from accounts where email=$1', fields.email), undefined)
+  const { id } = await edit({ portrait: png })
+  const profile = async (token) => (await data(token)).doctors.find((d) => d.id === id)
+  const v1 = (await profile(patient)).photo
+  assert.equal(v1.length, 36)
+  const { uri } = await read(v1, patient)
+  const img = await sharp(Buffer.from(uri.split(',')[1], 'base64')).metadata()
+  assert.deepEqual([img.width, img.height, img.format], [360, 360, 'jpeg'])
+  await assert.rejects(edit({ id, name: 'failed', portrait: 'bad' }))
+  assert.equal((await profile(admin)).name, fields.name)
+  await edit({ id, visible: false })
+  assert.equal((await profile(admin)).photo, v1)
+  assert.equal(await profile(patient), undefined)
+  await assert.rejects(read(v1, patient), { status: 404 })
+  await assert.rejects(read(v1, doctor), { status: 404 })
+  assert.equal((await read(v1, admin)).uri, uri)
+  await edit({ id, portrait: webp })
+  const v2 = (await profile(doctor)).photo
+  assert.notEqual(v1, v2)
+  await assert.rejects(read(v1, admin), { status: 404 })
+  await edit({ id, portrait: null })
+  assert.equal((await profile(patient)).photo, null)
+  await assert.rejects(read(v2, admin), { status: 404 })
+  const seeded = (await data(admin)).doctors.find((d) => d.id === 2)
+  assert.equal(seeded.photo, 1)
+  await edit({ ...seeded, portrait: null })
+  assert.equal((await data(admin)).doctors.find((d) => d.id === 2).photo, null)
+})

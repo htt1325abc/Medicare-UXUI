@@ -178,7 +178,7 @@ export function Visits() {
   const target = byId(d.patients, p.patient)
   const profile = doc && (
     <Card style={row}>
-      <Avatar photo={doc.photo} square size={65} />
+      <Avatar name={doc.name} photo={doc.photo} square size={65} />
       <View style={flex}>
         <T s={16} w={700}>
           BS. {doc.name}
@@ -223,7 +223,7 @@ export function Visits() {
               )}
             </View>
             <View style={{ alignItems: 'center', gap: 6 }}>
-              <Avatar photo={doc.photo} size={106} />
+              <Avatar name={doc.name} photo={doc.photo} size={106} />
               <T color="white" s={21} w={700}>
                 BS. {doc.name}
               </T>

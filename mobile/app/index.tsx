@@ -271,6 +271,7 @@ function App() {
     <Context.Provider
       value={{
         writeDraft: (b: Row) => request('saveDraft', b, token || ''),
+        loadPortrait: (version) => request('doctorPhoto', { version }, token || ''),
         data: data!,
         screen,
         memory,

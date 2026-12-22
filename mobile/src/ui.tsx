@@ -13,6 +13,7 @@ import {
   StyleSheet,
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { useQuery } from '@tanstack/react-query'
 import { LinearGradient } from 'expo-linear-gradient'
 import {
   ChevronLeft,
@@ -75,6 +76,7 @@ type Scope = {
   back: () => void
   run: (op: string, p?: Row, msg?: string) => Promise<any>
   writeDraft: (b: Row) => Promise<Row>
+  loadPortrait: (version: string) => Promise<{ uri: string }>
   refresh: () => void
   toast: (text: string) => void
   busy: boolean
@@ -491,9 +493,19 @@ export function KV({ k, v }: any) {
   )
 }
 export function Avatar({ photo, size = 54, name, square }: any) {
-  return photo != null && photos[photo] ? (
+  const { loadPortrait } = useApp()
+  const { data } = useQuery({
+    queryKey: ['doctorPhoto', photo],
+    enabled: typeof photo === 'string',
+    queryFn: () => loadPortrait(photo),
+    staleTime: Infinity,
+    retry: 1,
+  })
+  const source = typeof photo === 'number' ? photos[photo] : data
+  return source ? (
     <Image
-      source={photos[photo]}
+      source={source}
+      accessibilityLabel={name ? 'Ảnh ' + name : undefined}
       style={{
         width: size,
         height: size,
@@ -733,7 +745,7 @@ export function DoctorCard({ d, onPress }: any) {
   )
   return (
     <Card onPress={onPress || (() => go('doctor', { id: d.id }))} style={[row, { padding: 13, gap: 13 }]}>
-      <Avatar photo={d.photo} square size={76} />
+      <Avatar name={d.name} photo={d.photo} square size={76} />
       <View style={[flex, { gap: 4 }]}>
         <T w={700} s={15}>
           BS. {d.name}
@@ -780,7 +792,7 @@ export function Visit({ a, actions = true }: any) {
           <Tag value={a.affected ? 'affected' : (a.status === 'confirmed' && a.queue_state) || a.status} />
         </View>
         <View style={row}>
-          <Avatar photo={patient ? d?.photo : null} name={a.patient_name} size={43} />
+          <Avatar photo={patient ? d?.photo : null} name={patient ? a.doctor_name : a.patient_name} size={43} />
           <View style={flex}>
             <T w={700}>{patient ? 'BS. ' + a.doctor_name : a.patient_name}</T>
             {patient && a.family_id && (

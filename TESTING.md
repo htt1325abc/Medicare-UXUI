@@ -4,11 +4,12 @@
 
 | Lệnh từ thư mục gốc | Kết quả |
 |---|---|
-| `npm test --prefix server` | 16/16 nhóm đạt. Gồm hai quầy cùng nhận một mã, hai bác sĩ cùng gọi vào một phòng, quyền lễ tân, ngày và giờ, bỏ lượt, gọi lại, ghi vắng, khôi phục và phát hành kết quả trong một giao dịch. |
+| `npm test --prefix server` | 17/17 nhóm đạt. Gồm hai quầy cùng nhận một mã, hai bác sĩ cùng gọi vào một phòng, quyền lễ tân, ngày và giờ, bỏ lượt, gọi lại, ghi vắng, khôi phục và phát hành kết quả trong một giao dịch. |
 | `npm test --prefix mobile` | 8/8 nhóm đạt. Bao gồm giữ phiếu trên trang chủ khi qua giờ hẹn. |
 | `npm run check --prefix mobile` và `npm run export --prefix mobile` | TypeScript và bản xuất Expo web đạt. |
 | `npm run test:restart --prefix server` | Ba lần mở API với PGlite tạm trên đĩa. Sau 6 phút trên đồng hồ thử, lời mời quá hạn chuyển tới người tiếp theo. Khôi phục được bản nháp, ký xong mở lại vẫn thấy kết quả và trạng thái hoàn tất. |
 | `npm run test:web --prefix server` | Mở ba phiên độc lập ở chiều rộng 360, 390, 430 px trên dữ liệu tạm. Dùng Chrome ở /usr/bin/google-chrome hoặc chỉ định CHROME_BIN. Cần xuất web trước khi chạy. |
+| `npm run test:web --prefix server -- --portraits` | Kiểm tra thêm, xem trước, thay, gỡ và hoàn tác ảnh bác sĩ. Đối chiếu ảnh ở cả ba vai trò và tải lại trang bệnh nhân. |
 
 ## Các luồng mới
 

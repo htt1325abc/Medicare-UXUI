@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import { initialInvite } from './invitation'
 import { View, Image, Platform } from 'react-native'
 import {
   Mail,
@@ -32,18 +33,18 @@ import {
   useApp,
 } from './ui'
 const team = process.env.EXPO_PUBLIC_TEAM_DEMO === '1'
-function invitation() {
-  if (!team || Platform.OS !== 'web') return ''
-  const link = new URLSearchParams(location.hash.slice(1))
-  const value = link.get('invite') || ''
-  if (value) history.replaceState(null, '', location.pathname + location.search)
-  return value
-}
-const initialInvite = invitation()
 export function Auth({ enter }: any) {
   const { screen: s, go, back, p, run, toast } = useApp()
   const [showDemo, toggleDemo] = useState(team)
   const [invite, setInvite] = useState(p.invite || initialInvite)
+  async function copyInvite() {
+    try {
+      await navigator.clipboard.writeText(location.origin + '/#invite=' + encodeURIComponent(invite.trim()))
+      toast('Đã sao chép link mời. Chỉ chia sẻ trong nhóm.')
+    } catch {
+      toast('Trình duyệt chưa cho phép sao chép. Hãy kiểm tra quyền clipboard.')
+    }
+  }
   const inviteField = team && (
     <Field
       label="Mã mời nhóm"
@@ -153,6 +154,12 @@ export function Auth({ enter }: any) {
             </T>
             <Muted>Dùng dữ liệu giả lập. Mỗi tab có thể chọn một vai trò riêng.</Muted>
             {inviteField}
+            {Platform.OS === 'web' && invite.trim().length >= 20 && (
+              <>
+                <Link onPress={copyInvite}>Sao chép link mời nhóm</Link>
+                <Muted>Người có link dùng được cả quyền Quản trị.</Muted>
+              </>
+            )}
           </Card>
         )}
         {(!team || !showDemo) && (

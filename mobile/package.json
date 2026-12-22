@@ -2,7 +2,7 @@
   "name": "medicare-plus",
   "private": true,
   "version": "3.3.0",
-  "main": "expo-router/entry",
+  "main": "index.js",
   "scripts": {
     "start": "expo start",
     "web": "expo start --web",

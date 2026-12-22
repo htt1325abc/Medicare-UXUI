@@ -22,7 +22,7 @@ try {
   const ready = await fetch(origin + '/healthz', { signal: AbortSignal.timeout(120000) })
   assert.equal(ready.status, 200)
   const html = await (await fetch(origin)).text()
-  const entry = html.match(/src="(\/_expo\/static\/js\/web\/entry-[^"]+)"/)?.[1]
+  const entry = html.match(/src="(\/_expo\/static\/js\/web\/(?:index|entry)-[^"]+)"/)?.[1]
   assert.ok(entry)
   const js = await (await fetch(origin + entry)).text()
   assert.ok(js.includes('teamLogin') && !js.includes(TEAM_CODE))

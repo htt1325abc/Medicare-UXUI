@@ -14,7 +14,7 @@ Một dịch vụ Render phục vụ bản Expo web, API và WebSocket trên cù
 
 Gửi riêng URL web và mã mời. Có thể dùng một đường dẫn dạng `https://TEN-DICH-VU.onrender.com/#invite=MA_MOI` nếu mã chỉ gồm chữ và số. Ứng dụng gỡ phần mã mời khỏi thanh địa chỉ khi đọc xong. Không đăng đường dẫn mời lên GitHub. Ai có mã đều có thể dùng cả ba vai trò, gồm quản trị dữ liệu giả. Chỉ dùng với nhóm tin cậy. Đổi TEAM_CODE trên Render và khởi động lại để vô hiệu hóa phiên cũ.
 
-Mở ba tab mới từ đường dẫn rồi chọn **Đăng nhập** và chọn từng vai trò. Bệnh nhân đặt lịch, bác sĩ duyệt, quản trị đối chiếu mã MC trong **Cài đặt → Cơ sở dữ liệu → appointments**. Nút **Tạo hoặc mở lịch mẫu giờ này** có trong quầy tiếp nhận của Super admin bản thử. Khi dùng hết lịch mẫu, bác sĩ có thể thêm ca từ **Mẫu tuần**.
+Mở ba tab mới từ đường dẫn rồi chọn **Đăng nhập** và chọn từng vai trò. Trên màn hình này, khi có mã mời, nút **Sao chép link mời nhóm** giúp bạn gửi lại đúng đường dẫn. Bệnh nhân đặt lịch, bác sĩ duyệt, quản trị đối chiếu mã MC trong **Cài đặt → Cơ sở dữ liệu → appointments**. Nút **Tạo hoặc mở lịch mẫu giờ này** có trong quầy tiếp nhận của Super admin bản thử. Khi dùng hết lịch mẫu, bác sĩ có thể thêm ca từ **Mẫu tuần**.
 
 Bản nhóm yêu cầu mã mời để đăng nhập hoặc tạo tài khoản bệnh nhân. Mật khẩu thử trong README chỉ dành cho bản chạy riêng trên máy. Khôi phục bằng OTP giả đã tắt trên bản nhóm. Bản APK cũ vẫn dùng máy chủ cục bộ. Các thành viên dùng liên kết web trên điện thoại hoặc máy tính.
 

@@ -1,3 +1,4 @@
+import { team } from './hosting.mjs'
 import { advanceOffers } from './shifts.mjs'
 import express from 'express'
 import { createServer } from 'node:http'
@@ -8,16 +9,49 @@ import { fileURLToPath } from 'node:url'
 await setup()
 const app = express(),
   server = createServer(app),
-  ws = new WebSocketServer({ server, path: '/updates', maxPayload: 80000 })
+  ws = new WebSocketServer({
+    server,
+    path: '/updates',
+    maxPayload: 80000,
+    verifyClient: ({ origin, req }) => !team || origin === 'https://' + req.headers.host,
+  })
 const dist = fileURLToPath(new URL('../mobile/dist', import.meta.url))
-app.use(express.json({ limit: '3mb' }))
+app.disable('x-powered-by')
+if (team) {
+  app.set('trust proxy', 1)
+  app.use((req, res, next) => {
+    res.set({
+      'Referrer-Policy': 'no-referrer',
+      'X-Content-Type-Options': 'nosniff',
+      'X-Frame-Options': 'DENY',
+    })
+    next()
+  })
+  const attempts = new Map()
+  setInterval(() => attempts.clear(), 60000).unref()
+  app.use(['/api/login', '/api/teamLogin', '/api/register'], (req, res, next) => {
+    const n = (attempts.get(req.ip) || 0) + 1
+    if (n > 40) return res.status(429).json({ error: 'Hãy thử lại sau một phút.' })
+    attempts.set(req.ip, n)
+    next()
+  })
+}
+app.get('/healthz', async (req, res) => {
+  try {
+    await one('select id from accounts limit 1')
+    res.json({ status: 'ok' })
+  } catch {
+    res.status(503).json({ status: 'unavailable' })
+  }
+})
 app.use('/api', (req, res, next) => {
   const origin = req.get('origin')
   if (
     origin &&
-    origin !== 'http://' + req.get('host') &&
     origin !== 'https://' + req.get('host') &&
-    !/^http:\/\/(localhost|127\.0\.0\.1):808[1-9]$/.test(origin)
+    (team ||
+      (origin !== 'http://' + req.get('host') &&
+        !/^http:\/\/(localhost|127\.0\.0\.1):808[1-9]$/.test(origin)))
   )
     return res.sendStatus(403)
   if (origin)
@@ -29,25 +63,34 @@ app.use('/api', (req, res, next) => {
   if (req.method === 'OPTIONS') return res.sendStatus(204)
   next()
 })
+app.use('/api', express.json({ limit: '3mb' }))
+app.use((err, req, res, next) =>
+  res.status(err.status === 413 ? 413 : 400).json({ error: 'Dữ liệu không hợp lệ.' }),
+)
 app.post('/api/:op', async (req, res) => {
   try {
     const op = req.params.op
     const result = await transaction(() =>
-      service(op, req.body, req.get('authorization')?.replace(/^Bearer /, '') || ''),
+      service(op, req.body || {}, req.get('authorization')?.replace(/^Bearer /, '') || ''),
     )
     res.json(result)
-    if (!['data', 'tables', 'summary', 'file', 'login', 'logout', 'otp'].includes(op))
+    if (!['data', 'tables', 'summary', 'file', 'login', 'teamLogin', 'logout', 'otp'].includes(op))
       for (const c of ws.clients) if (c.user && c.readyState === 1) c.send('refresh')
   } catch (e) {
     if (e.code === '23505')
       return res
         .status(409)
         .json({ error: 'Dữ liệu bị trùng. Hãy kiểm tra tài khoản hoặc chọn khung giờ khác.' })
-    if (!e.status) console.warn(req.params.op, e.code, e.message)
+    if (!e.status) console.warn(req.params.op, e.code, team ? e.name : e.message)
     res.status(e.status || 400).json({ error: e.status ? e.message : 'Kiểm tra dữ liệu rồi thử lại.' })
   }
 })
 ws.on('connection', (socket) => {
+  const timeout = setTimeout(() => {
+    if (!socket.user) socket.terminate()
+  }, 15000)
+  socket.once('close', () => clearTimeout(timeout))
+  socket.on('error', () => socket.terminate())
   socket.on('message', async (raw) => {
     try {
       const m = JSON.parse(raw)
@@ -87,8 +130,10 @@ const timer = setInterval(async () => {
 timer.unref()
 app.use(express.static(dist))
 app.get('/', (req, res) => res.sendFile(dist + '/index.html'))
-server.listen(Number(process.env.PORT || 4310), process.env.HOST || '127.0.0.1', () =>
-  console.log('MediCare+ ready', server.address()),
+server.listen(
+  Number(process.env.PORT || 4310),
+  process.env.HOST || (process.env.RENDER === 'true' ? '0.0.0.0' : '127.0.0.1'),
+  () => console.log('MediCare+ ready', server.address()),
 )
 
 async function shutdown() {

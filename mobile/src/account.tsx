@@ -108,7 +108,7 @@ export function Account() {
           {doctor && (
             <Menu title="Lịch làm việc" icon={CalendarClock} onPress={() => go('schedule', { id: u.id })} />
           )}
-          {menu('Đổi mật khẩu', LockKeyhole, 'password')}
+          {(!d.team || !u.email.endsWith('@medicare.test')) && menu('Đổi mật khẩu', LockKeyhole, 'password')}
           {menu('Thông báo', Bell, 'notices')}
           {patient && menu('Ngôn ngữ và quyền riêng tư', Languages, 'privacy', 'Tiếng Việt')}
         </Card>

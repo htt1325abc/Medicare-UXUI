@@ -34,6 +34,7 @@ export type State = {
   day: string
   clock: string
   demo: boolean
+  team: boolean
   localSamples: boolean
   doctors: Row[]
   specialties: Row[]

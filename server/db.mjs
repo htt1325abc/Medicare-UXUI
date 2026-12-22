@@ -1,3 +1,5 @@
+import { team, postgresConfig } from './hosting.mjs'
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { PGlite } from '@electric-sql/pglite'
 import pg from 'pg'
 import { readFile, mkdir, realpath } from 'node:fs/promises'
@@ -26,22 +28,38 @@ if (!process.env.DATABASE_URL && !localPath.includes('://') && process.platform 
   lock.unref()
 }
 export const db = process.env.DATABASE_URL
-  ? new pg.Client({ connectionString: process.env.DATABASE_URL })
+  ? new pg.Pool({
+      ...postgresConfig(process.env.DATABASE_URL),
+      max: 1,
+      connectionTimeoutMillis: 10000,
+      idleTimeoutMillis: 60000,
+    })
   : new PGlite(localPath)
-if (db.connect) await db.connect()
-export const rows = async (query, ...args) => (await db.query(query, args)).rows
+if (db instanceof pg.Pool)
+  db.on('error', (err) => console.warn('Idle PostgreSQL connection closed', err.code))
+const scope = new AsyncLocalStorage()
+export const rows = async (query, ...args) => (await (scope.getStore() || db).query(query, args)).rows
 export const one = async (...args) => (await rows(...args))[0]
 let queue = Promise.resolve()
 export function transaction(fn) {
   const run = queue.then(async () => {
-    await db.query('BEGIN')
+    const pgClient = db instanceof pg.Pool ? await db.connect() : null
+    const client = pgClient || db
+    let broken = false
     try {
-      const result = await fn()
-      await db.query('COMMIT')
+      await client.query('BEGIN')
+      const result = await scope.run(client, fn)
+      await client.query('COMMIT')
       return result
     } catch (e) {
-      await db.query('ROLLBACK')
+      try {
+        await client.query('ROLLBACK')
+      } catch {
+        broken = true
+      }
       throw e
+    } finally {
+      pgClient?.release(broken)
     }
   })
   queue = run.catch(() => {})
@@ -65,12 +83,21 @@ export const schedule = [
 export async function setup() {
   const sql = await readFile(new URL('./schema.sql', import.meta.url), 'utf8')
   if (db.exec) await db.exec(sql)
-  else await db.query(sql)
+  else
+    await transaction(async () => {
+      if (team) {
+        await rows('SELECT pg_advisory_xact_lock(431033)')
+        await rows('CREATE SCHEMA IF NOT EXISTS medicare')
+        await rows('REVOKE ALL ON SCHEMA medicare FROM PUBLIC')
+      }
+      await scope.getStore().query(sql)
+    })
   await transaction(ensureRooms)
-  if ((await one('select count(*) n from accounts')).n > 0) return
-  if (process.env.DATABASE_URL && process.env.SEED_DEMO !== '1') return
+  if (process.env.DATABASE_URL && !team && process.env.SEED_DEMO !== '1') return
   await transaction(async () => {
-    const pwd = digest('Medicare2026!')
+    if (team) await rows('SELECT pg_advisory_xact_lock(431033)')
+    if ((await one('select count(*) n from accounts')).n > 0) return
+    const pwd = digest(team ? randomBytes(32).toString('hex') : 'Medicare2026!')
     for (const [i, n] of [
       'Nguyễn Thảo Ly',
       'Nguyễn Văn Minh',

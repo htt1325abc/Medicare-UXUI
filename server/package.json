@@ -5,7 +5,8 @@
     "start": "node api.mjs",
     "test": "node --test test.mjs",
     "test:restart": "node test-restart.mjs",
-    "test:web": "node test-web.cjs"
+    "test:web": "node test-web.cjs",
+    "test:team": "node test-team.mjs"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.3",
@@ -16,5 +17,11 @@
   },
   "devDependencies": {
     "playwright-core": "^1.66.1"
+  },
+  "overrides": {
+    "exceljs": {
+      "unzipper": "0.12.5",
+      "uuid": "11.1.1"
+    }
   }
 }

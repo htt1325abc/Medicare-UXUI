@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { View, Image } from 'react-native'
+import { View, Image, Platform } from 'react-native'
 import {
   Mail,
   LockKeyhole,
@@ -31,9 +31,35 @@ import {
   flex,
   useApp,
 } from './ui'
+const team = process.env.EXPO_PUBLIC_TEAM_DEMO === '1'
+function invitation() {
+  if (!team || Platform.OS !== 'web') return ''
+  const link = new URLSearchParams(location.hash.slice(1))
+  const value = link.get('invite') || ''
+  if (value) history.replaceState(null, '', location.pathname + location.search)
+  return value
+}
+const initialInvite = invitation()
 export function Auth({ enter }: any) {
   const { screen: s, go, back, p, run, toast } = useApp()
-  const [showDemo, toggleDemo] = useState(false)
+  const [showDemo, toggleDemo] = useState(team)
+  const [invite, setInvite] = useState(p.invite || initialInvite)
+  const inviteField = team && (
+    <Field
+      label="Mã mời nhóm"
+      icon={ShieldCheck}
+      value={invite}
+      onChange={setInvite}
+      secret
+      placeholder="Nhập mã riêng của nhóm"
+    />
+  )
+  async function tryRole(role: string) {
+    if (!team) return login(role + '@medicare.test', 'Medicare2026!')
+    if (!invite.trim()) return toast('Nhập mã mời trước khi chọn vai trò.')
+    const res = await run('teamLogin', { role, invite: invite.trim() })
+    if (res) enter(res.token)
+  }
   const [email, E] = useState(p.email || ''),
     [pass, P] = useState(''),
     [name, N] = useState(''),
@@ -102,7 +128,7 @@ export function Auth({ enter }: any) {
     )
   }
   async function login(user = email, password = pass) {
-    const res = await run('login', { email: user, password })
+    const res = await run('login', { email: user, password, invite: invite.trim() })
     if (res) enter(res.token)
   }
   if (s === 'login')
@@ -120,34 +146,53 @@ export function Auth({ enter }: any) {
           </Hero>
         }
       >
-        <Card>
-          <Field
-            label="Số điện thoại hoặc email"
-            icon={Mail}
-            value={email}
-            onChange={E}
-            keyboardType="email-address"
-            placeholder="Nhập tài khoản"
-          />
-          <Field
-            label="Mật khẩu"
-            icon={LockKeyhole}
-            value={pass}
-            onChange={P}
-            secret
-            placeholder="Nhập mật khẩu"
-          />
-          <View style={{ alignSelf: 'flex-end' }}>
-            <Link onPress={() => go('forgot', { email })}>Quên mật khẩu?</Link>
-          </View>
-          <Btn onPress={() => login()}>Đăng nhập</Btn>
-        </Card>
-        <View style={[row, { justifyContent: 'center' }]}>
-          <Muted>Chưa có tài khoản?</Muted>
-          <Link onPress={() => go('register')}>Đăng ký</Link>
-        </View>
+        {team && (
+          <Card>
+            <T s={18} w={700}>
+              Trải nghiệm cùng nhóm
+            </T>
+            <Muted>Dùng dữ liệu giả lập. Mỗi tab có thể chọn một vai trò riêng.</Muted>
+            {inviteField}
+          </Card>
+        )}
+        {(!team || !showDemo) && (
+          <>
+            <Card>
+              <Field
+                label="Số điện thoại hoặc email"
+                icon={Mail}
+                value={email}
+                onChange={E}
+                keyboardType="email-address"
+                placeholder="Nhập tài khoản"
+              />
+              <Field
+                label="Mật khẩu"
+                icon={LockKeyhole}
+                value={pass}
+                onChange={P}
+                secret
+                placeholder="Nhập mật khẩu"
+              />
+              {!team && (
+                <View style={{ alignSelf: 'flex-end' }}>
+                  <Link onPress={() => go('forgot', { email })}>Quên mật khẩu?</Link>
+                </View>
+              )}
+              <Btn onPress={() => login()}>Đăng nhập</Btn>
+            </Card>
+            <View style={[row, { justifyContent: 'center' }]}>
+              <Muted>Chưa có tài khoản?</Muted>
+              <Link onPress={() => go('register', { invite })}>Đăng ký</Link>
+            </View>
+          </>
+        )}
         <Btn kind="light" onPress={() => toggleDemo(!showDemo)}>
-          {showDemo ? 'Ẩn tài khoản thử' : 'Dùng thử theo vai trò'}
+          {showDemo
+            ? team
+              ? 'Đăng nhập bằng tài khoản riêng'
+              : 'Ẩn tài khoản thử'
+            : 'Dùng thử theo vai trò'}
         </Btn>
         {showDemo && (
           <>
@@ -160,7 +205,7 @@ export function Auth({ enter }: any) {
               ].map(([label, key, I]: any) => (
                 <Hit
                   key={key}
-                  onPress={() => login(key + '@medicare.test', 'Medicare2026!')}
+                  onPress={() => tryRole(key)}
                   style={{
                     flex: 1,
                     alignItems: 'center',
@@ -238,6 +283,7 @@ export function Auth({ enter }: any) {
             keyboardType="email-address"
           />
         )}
+        {reg && inviteField}
         {(s === 'reset' || reg) && (
           <>
             <Field label="Mật khẩu" value={pass} onChange={P} placeholder="Từ 8 ký tự" secret />
@@ -260,19 +306,13 @@ export function Auth({ enter }: any) {
               return code === p.code ? go('reset', { email, code }) : toast('Mã không chính xác.')
             if (pass !== again) return toast('Mật khẩu không khớp.')
             if (reg) {
-              const r = await run('register', { email, password: pass, name, phone })
+              const r = await run('register', { email, password: pass, name, phone, invite: invite.trim() })
               if (r) go('welcome', r)
             } else if (await run('reset', { email, password: pass, code: p.code }, 'Đã đặt lại mật khẩu'))
               go('login', { email })
           }}
         >
-          {reg
-            ? 'Đăng ký'
-            : s === 'forgot'
-              ? 'Gửi mã xác thực'
-              : s === 'otp'
-                ? 'Xác thực'
-                : 'Lưu mật khẩu'}
+          {reg ? 'Đăng ký' : s === 'forgot' ? 'Gửi mã xác thực' : s === 'otp' ? 'Xác thực' : 'Lưu mật khẩu'}
         </Btn>
       </Card>
     </Page>

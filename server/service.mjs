@@ -1,9 +1,10 @@
+import { team, invited, sessionHash as hash } from './hosting.mjs'
 import { records, saveDraft, closeDraft, publish } from './records.mjs'
 import { closed, offered, shiftData, advanceOffers, ensureFree, shiftAction } from './shifts.mjs'
 import { aftercare, reminders, validateFollow, dateRange } from './aftercare.mjs'
 import { changeQueue, readQueue } from './queue.mjs'
 import { rows, one, digest, verify, today, clock, schedule, ensureRooms } from './db.mjs'
-import { randomBytes, randomInt, createHash } from 'node:crypto'
+import { randomBytes, randomInt } from 'node:crypto'
 export const check = (ok, message = 'Bạn không có quyền thực hiện thao tác này.', code = 403) => {
   if (!ok) throw Object.assign(new Error(message), { status: code })
 }
@@ -17,8 +18,7 @@ const need = (s, n) => {
   return v
 }
 const email = (s) => need(s).toLowerCase()
-const hash = (s) => createHash('sha256').update(s).digest('hex')
-const demo = !process.env.DATABASE_URL || process.env.SEED_DEMO === '1'
+const demo = team || !process.env.DATABASE_URL || process.env.SEED_DEMO === '1'
 const resets = new Map()
 const level = (u) => u.info.level
 const isSuper = (u) => u.role === 'admin' && level(u) === 'Super admin'
@@ -113,7 +113,8 @@ async function snapshot(u) {
     day: today(),
     clock: clock(),
     demo,
-    localSamples: isSuper(u) && demo && !process.env.DATABASE_URL,
+    team,
+    localSamples: isSuper(u) && demo && (team || !process.env.DATABASE_URL),
     doctors,
     slots,
     rooms: await rows('select * from rooms where active order by id'),
@@ -219,7 +220,22 @@ function extract(blocks) {
     .map(({ i }) => lines[i])
 }
 export async function service(op, b = {}, token = '') {
-  await advanceOffers()
+  if (team) {
+    if (['otp', 'reset'].includes(op))
+      check(false, 'Khôi phục mật khẩu thử nghiệm đã tắt trên bản nhóm.', 403)
+    if (['teamLogin', 'login', 'register'].includes(op))
+      check(invited(b.invite), 'Mã mời nhóm chưa đúng.', 403)
+    if (op === 'teamLogin') {
+      check(['admin', 'doctor', 'patient'].includes(b.role))
+      const u = await one(
+        'select id,role from accounts where email=$1 and role=$2 and active',
+        b.role + '@medicare.test',
+        b.role,
+      )
+      check(u, 'Tài khoản mẫu không khả dụng.', 409)
+      return issue(u)
+    }
+  }
   if (op === 'login') {
     const u = await one(
       "select * from accounts where (email=$1 or (phone<>'' and phone=$1)) and active",
@@ -272,6 +288,7 @@ export async function service(op, b = {}, token = '') {
     return {}
   }
   const u = await identify(token)
+  await advanceOffers()
   const admin = u.role === 'admin',
     doctor = u.role === 'doctor',
     patient = u.role === 'patient',
@@ -293,7 +310,7 @@ export async function service(op, b = {}, token = '') {
   )
     return shiftAction(op, u, b, { manager, appointment, available, validatePatient, event, notify })
   if (op === 'sampleVisit') {
-    check(isSuper(u) && demo && !process.env.DATABASE_URL)
+    check(isSuper(u) && demo && (team || !process.env.DATABASE_URL))
     const current = clock()
     const hour = current.slice(0, 3) + (current.slice(3) >= '30' ? '30' : '00')
     const patientAccount = await one(
@@ -346,6 +363,7 @@ export async function service(op, b = {}, token = '') {
     return {}
   }
   if (op === 'password') {
+    check(!team || !u.email.endsWith('@medicare.test'), 'Tài khoản mẫu dùng mã mời nhóm.', 403)
     const old = await one('select password from accounts where id=$1', u.id)
     check(
       verify(str(b.old), old.password) && str(b.password).length >= 8,
@@ -714,6 +732,11 @@ export async function service(op, b = {}, token = '') {
   if (op === 'lock') {
     check(manager && id !== u.id)
     const a = await one('select * from accounts where id=$1', id)
+    check(
+      !team || !['patient@medicare.test', 'doctor@medicare.test', 'admin@medicare.test'].includes(a?.email),
+      'Giữ tài khoản mẫu cho cả nhóm.',
+      403,
+    )
     check(a && (a.role === 'patient' || (isSuper(u) && a.info.level !== 'Super admin')))
     await rows('update accounts set active=not active where id=$1', id)
     await rows('delete from sessions where owner=$1', id)

@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: medicare-uxui
+    runtime: node
+    plan: free
+    region: singapore
+    branch: main
+    autoDeployTrigger: commit
+    buildCommand: npm ci --prefix server --omit=dev && npm ci --prefix mobile --include=dev && EXPO_PUBLIC_TEAM_DEMO=1 npm run export --prefix mobile
+    startCommand: node server/api.mjs
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: "24.20.0"
+      - key: HOST
+        value: 0.0.0.0
+      - key: TEAM_DEMO
+        value: "1"
+      - key: DATABASE_URL
+        sync: false
+      - key: TEAM_CODE
+        sync: false

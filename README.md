@@ -20,6 +20,10 @@
 
 [Quản lý duyệt nghỉ](docs/v3/leave.png) · [Mời nhận giờ trống](docs/v3/offer.png) · [Lịch sử kết quả](docs/v3/versions.png)
 
+## Dùng chung qua Internet
+
+[Xem hướng dẫn triển khai Render và Supabase](docs/TEAM.md). Bản web cho nhóm dùng mã mời riêng và dữ liệu giả. Các tài khoản và mật khẩu bên dưới dành cho máy cục bộ.
+
 ## Mở bản chạy thử
 
 Cần Node.js 24 và npm. Khởi động từ thư mục gốc.
@@ -45,7 +49,7 @@ Mật khẩu khởi tạo cho dữ liệu mẫu là `Medicare2026!`. Ba nút tr�
 
 ## Thử trong vài phút
 
-1. Mở ba tab và đăng nhập bằng ba vai trò trên. Tại **Quản trị → Tổng quan → Tiếp nhận hôm nay**, cuộn xuống cuối và chọn **Tạo hoặc mở lịch mẫu giờ này**. Nút chỉ có cho Super admin dùng PGlite cục bộ. Thao tác tạo lịch đã xác nhận với tài khoản mẫu vào mốc 00 hoặc 30 phút vừa qua. Nếu giờ đã kín, chọn lịch xác nhận khác của đúng bác sĩ hoặc thử lại vào mốc tiếp theo.
+1. Mở ba tab và đăng nhập bằng ba vai trò trên. Tại **Quản trị → Tổng quan → Tiếp nhận hôm nay**, cuộn xuống cuối và chọn **Tạo hoặc mở lịch mẫu giờ này**. Nút dành cho Super admin của bản thử cục bộ hoặc bản nhóm. Thao tác tạo lịch đã xác nhận với tài khoản mẫu vào mốc 00 hoặc 30 phút vừa qua. Nếu giờ đã kín, chọn lịch xác nhận khác của đúng bác sĩ hoặc thử lại vào mốc tiếp theo.
 2. **Bệnh nhân** đưa mã MC trên trang chủ. Tại quầy, tìm mã, đối chiếu họ tên rồi chọn **Xác nhận đã đến**. Bệnh nhân thấy số phiếu, tên người khám, phòng và số lượt trước mình. Có thể mở lại từ **Lịch hẹn → Phiếu khám hôm nay**.
 3. **Bác sĩ → Hàng chờ hôm nay** mở lượt đầu tiên đủ điều kiện. Chọn **Gọi** rồi **Bắt đầu khám**. Có thể gọi lại, tạm bỏ lượt hoặc đưa người vừa quay lại vào hàng. Phiếu bệnh nhân tự đổi trạng thái. Khi hoàn tất, bệnh nhân mở kết quả và phòng được giải phóng.
 4. **Quản trị → Cài đặt → Cơ sở dữ liệu** xem rooms, slots, visit_queue, appointments và events. Dùng **Tải lại** trên bảng đang mở. Báo cáo 7/30/90 ngày có thời gian chờ và tỷ lệ vắng.
@@ -96,7 +100,7 @@ PGlite mặc định lưu tại server/data, một tiến trình server cho mỗ
 
 ## Phạm vi sử dụng
 
-Chỉ dùng với dữ liệu giả. Mặc định server chỉ lắng nghe trên 127.0.0.1. Bản thử hỗ trợ HTTP cục bộ, có sẵn tài khoản truy cập nhanh, OTP mô phỏng và thanh toán giả lập. Không công khai server lên Internet. Chưa triển khai Supabase Cloud, gửi SMS, thu tiền thật, ký số, chống lạm dụng hoặc kiểm định hệ thống y tế.
+Chỉ dùng với dữ liệu giả. Mặc định server chỉ lắng nghe trên 127.0.0.1. Bản thử hỗ trợ HTTP cục bộ, có sẵn tài khoản truy cập nhanh, OTP mô phỏng và thanh toán giả lập. Giữ server cục bộ trong mạng riêng. Chỉ dùng cấu hình bản nhóm khi triển khai lên Internet. Chưa tích hợp gửi SMS, thu tiền thật, ký số, chống lạm dụng hoặc kiểm định hệ thống y tế.
 
 Trợ lý dùng TextRank để chọn tối đa ba câu có sẵn. Bác sĩ duyệt trước khi dùng. Không gửi hồ sơ sang API AI, không tạo chẩn đoán hay chỉ định điều trị. Nhắc thuốc dùng thông báo cục bộ nếu hệ điều hành cấp quyền. Thông báo quản trị nằm trong hộp thư ứng dụng. Video WebRTC cần hai bên cùng mở cuộc gọi trong hội thoại đã có tin nhắn, có quyền camera và micro trên mạng hỗ trợ kết nối trực tiếp. Chưa cấu hình TURN. Dữ liệu bệnh viện và danh bạ là dữ liệu minh họa.
 

@@ -1,3 +1,4 @@
+import { ReviewLink } from './reviews'
 import React, { useState } from 'react'
 import { View, Linking, Platform } from 'react-native'
 import {
@@ -174,6 +175,7 @@ export function Care() {
                   {!!result.follow_up && <KV k="Tái khám" v={result.follow_up} />}
                 </Card>
                 <Supplements a={a} e={result} />
+                {d.me.role === 'patient' && <ReviewLink a={a} />}
                 {d.follows
                   .filter((f) => f.origin === a.id)
                   .map((f) => (

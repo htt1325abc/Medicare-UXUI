@@ -82,6 +82,7 @@ function TableBrowser() {
           'slots',
           'appointments',
           'visit_queue',
+          'reviews',
           'ledger',
           'cash_shifts',
           'follow_ups',
@@ -691,15 +692,25 @@ export function Office() {
     )
   return (
     <Page title="Đánh giá và hỗ trợ">
+      {p.doctor && <T w={700}>BS. {byId(d.doctors, p.doctor)?.name}</T>}
+      {p.doctor && !d.reviews.some((x) => x.doctor === p.doctor) && (
+        <Empty>Chưa có đánh giá cho bác sĩ này.</Empty>
+      )}
       {p.unanswered && !d.reviews.some((x) => !x.reply) && <Empty>Đã trả lời tất cả đánh giá.</Empty>}
       {d.reviews
-        .filter((x) => !p.unanswered || !x.reply)
+        .filter((x) => (!p.doctor || x.doctor === p.doctor) && (!p.unanswered || !x.reply))
         .map((x) => (
           <Card key={x.id}>
             <T w={700}>
               {x.name} · {x.score} ★
             </T>
-            <T>{x.content}</T>
+            <Muted>
+              {x.appointment
+                ? 'MC-' + x.appointment + ' · BS. ' + (byId(d.doctors, x.doctor)?.name || 'Đã lưu trữ')
+                : 'Góp ý ứng dụng'}
+            </Muted>
+            {!!x.tag && <Pill>{x.tag}</Pill>}
+            {!!x.content && <T>{x.content}</T>}
             {x.reply ? (
               <Muted>{x.reply}</Muted>
             ) : selected === x.id ? (
@@ -719,7 +730,8 @@ export function Office() {
             )}
           </Card>
         ))}
-      {!p.unanswered &&
+      {!p.doctor &&
+        !p.unanswered &&
         d.reports.map((x) => (
           <Card key={x.id}>
             <T w={600}>
@@ -728,7 +740,9 @@ export function Office() {
             <T>{x.content}</T>
           </Card>
         ))}
-      {!p.unanswered && !d.reviews.length && !d.reports.length && <Empty>Chưa có phản hồi.</Empty>}
+      {!p.doctor && !p.unanswered && !d.reviews.length && !d.reports.length && (
+        <Empty>Chưa có phản hồi.</Empty>
+      )}
     </Page>
   )
 }

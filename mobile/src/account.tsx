@@ -105,6 +105,8 @@ export function Account() {
         <Card>
           {menu('Thông tin cá nhân', UserRound, 'profile')}
           {patient && menu('Hồ sơ gia đình', Users, 'family')}
+          {doctor && menu('Đánh giá của bệnh nhân', Star, 'doctorRatings')}
+          {patient && menu('Đánh giá lượt khám', Star, 'myReviews')}
           {doctor && (
             <Menu title="Lịch làm việc" icon={CalendarClock} onPress={() => go('schedule', { id: u.id })} />
           )}
@@ -214,7 +216,7 @@ export function Account() {
           <Field multi value={text} onChange={Z} placeholder="Chia sẻ cảm nhận của bạn…" />
           <Btn
             onPress={async () => {
-              if (await run('review', { score: stars, content: text })) go('thanks')
+              if (await run('appReview', { score: stars, content: text })) go('thanks')
             }}
           >
             Gửi đánh giá

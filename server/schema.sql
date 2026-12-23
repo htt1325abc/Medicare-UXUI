@@ -177,3 +177,8 @@ CREATE TABLE IF NOT EXISTS ledger (
 CREATE INDEX IF NOT EXISTS ledger_shift ON ledger(shift);
 ALTER TABLE cash_shifts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE ledger ENABLE ROW LEVEL SECURITY;
+
+-- Keep previous app feedback separate from verified visit reviews.
+ALTER TABLE reviews ADD COLUMN IF NOT EXISTS appointment int REFERENCES appointments;
+ALTER TABLE reviews ADD COLUMN IF NOT EXISTS tag text NOT NULL DEFAULT '';
+CREATE UNIQUE INDEX IF NOT EXISTS review_per_visit ON reviews(appointment) WHERE appointment IS NOT NULL;

@@ -47,6 +47,38 @@ const shot = async (p, name) => {
       session(360, 'Bác sĩ'),
       session(430, 'Quản trị'),
     ])
+    if (process.argv.includes('--reviews')) {
+      await click(p, 'Hồ sơ')
+      await click(p, 'Kết quả khám')
+      await click(p, 'Khám sức khỏe định kỳ')
+      await click(p, 'Đánh giá lượt khám')
+      await p.getByRole('button', { name: '4 sao' }).click()
+      await click(p, 'Lắng nghe')
+      await p.getByLabel('Nhận xét riêng cho quản lý', { exact: true }).fill('Nhận xét riêng thử nghiệm')
+      await shot(p, 'review-write')
+      await click(p, 'Gửi đánh giá')
+      await see(p, '4 ★ · Đã gửi đánh giá')
+      await click(d, 'Cá nhân')
+      await click(d, 'Đánh giá của bệnh nhân')
+      await see(d, 'Lắng nghe')
+      assert.equal(await find(d, 'Nhận xét riêng thử nghiệm').count(), 0)
+      await shot(d, 'review-stats')
+      await click(a, 'Đánh giá chưa trả lời')
+      await see(a, 'Nhận xét riêng thử nghiệm')
+      await click(a, 'Phản hồi')
+      await a.getByLabel('Phản hồi', { exact: true }).fill('Cảm ơn bạn đã góp ý')
+      await click(a, 'Gửi')
+      await see(p, 'Cảm ơn bạn đã góp ý')
+      await shot(p, 'review-response')
+      await p.reload()
+      await click(p, 'Tài khoản')
+      await click(p, 'Đánh giá lượt khám')
+      await click(p, 'Đánh giá của bạn · 4 ★')
+      await see(p, 'Cảm ơn bạn đã góp ý')
+      assert.deepEqual(errors, [])
+      console.log('Post-visit review, anonymous totals, reply, realtime and history passed')
+      return
+    }
     if (process.argv.includes('--ledger')) {
       await click(a, 'Cài đặt')
       await click(a, 'Thanh toán')

@@ -1,3 +1,4 @@
+import { feedbackData, reviewAction, tags } from './reviews.mjs'
 import { ledgerData, shiftCash, recordPayment, exportLedger } from './ledger.mjs'
 import { arrival } from './arrival.mjs'
 import { team, invited, sessionHash as hash } from './hosting.mjs'
@@ -161,11 +162,10 @@ async function snapshot(u) {
         ),
     notices: await rows('select * from notifications where owner=$1 order by id desc limit 100', u.id),
     personal: await rows('select * from personal where owner=$1 and not archived order by id desc', u.id),
-    reviews: admin
-      ? await rows('select r.*,name from reviews r join accounts a on r.owner=a.id order by r.id desc')
-      : await rows('select * from reviews where owner=$1', u.id),
+    reviews: await feedbackData(u, admin && price(u), doctors),
+    reviewTags: tags,
     promos: admin ? await rows('select * from promos order by id desc') : [],
-    reports: admin ? await rows('select * from reports order by id desc') : [],
+    reports: admin && price(u) ? await rows('select * from reports order by id desc') : [],
     staff: isSuper(u)
       ? await rows('select ' + userFields + " from accounts where role='admin' order by id")
       : [],
@@ -837,22 +837,8 @@ export async function service(op, b = {}, token = '') {
     )
     return {}
   }
-  if (op === 'review') {
-    check(patient && Number(b.score) > 0 && Number(b.score) <= 5)
-    await rows(
-      'insert into reviews(owner,score,content) values($1,$2,$3)',
-      u.id,
-      b.score,
-      str(b.content, 800),
-    )
-    return {}
-  }
-  if (op === 'reply') {
-    check(manager)
-    const r = await one('update reviews set reply=$1 where id=$2 returning owner', need(b.reply), id)
-    await notify(r.owner, 'Phản hồi đánh giá', str(b.reply))
-    return {}
-  }
+  if (['review', 'appReview', 'reply'].includes(op))
+    return reviewAction(op, b, u, { appointment, check, notify, manager })
   if (op === 'feedback') {
     await rows(
       'insert into reports(owner,title,content) values($1,$2,$3)',
@@ -938,6 +924,7 @@ export async function service(op, b = {}, token = '') {
   if (op === 'tables') {
     check(isSuper(u))
     const queries = {
+      reviews: 'select id,appointment,score,tag,created from reviews order by id desc',
       ledger: 'select * from ledger order by id desc',
       cash_shifts: 'select * from cash_shifts order by id desc',
       appointments:

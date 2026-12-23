@@ -100,3 +100,31 @@ test('Cash reconciliation is transactional, isolated from online payments and vi
   await wb.xlsx.load(Buffer.from((await call('xlsx', { days: 7 }, a)).content, 'base64'))
   assert.deepEqual(wb.getWorksheet('Sổ thu hoàn').lastRow.values.slice(8), [360000, 360000, 0])
 })
+test('One review per completed visit, owner only, private notes and separate app feedback', async () => {
+  const rating = { id: 5, score: 4, tag: 'Lắng nghe', content: 'Nội dung riêng tư' }
+  await assert.rejects(call('review', rating, other), { status: 403 })
+  await assert.rejects(call('review', rating, d), { status: 403 })
+  await assert.rejects(call('review', { ...rating, id: 2 }, p))
+  for (const score of [0, 2.5, 6, '3']) await assert.rejects(call('review', { ...rating, score }, p))
+  await assert.rejects(call('review', { ...rating, tag: 'Không hợp lệ' }, p))
+  await call('appReview', { score: 1, content: 'Góp ý riêng' }, p)
+  const writes = await Promise.allSettled([1, 2].map(() => call('review', rating, p)))
+  assert.equal(writes.filter((r) => r.status === 'fulfilled').length, 1)
+  const r = (await data(a)).reviews.find((x) => x.appointment === 5)
+  assert.equal(r.doctor, 2)
+  assert.equal(r.owner, 1)
+  const response = { id: r.id, reply: 'Đã tiếp nhận' }
+  await assert.rejects(call('reply', response, desk), { status: 403 })
+  await call('reply', response, a)
+  await assert.rejects(call('reply', response, a), { status: 409 })
+  assert.equal((await data(p)).reviews.find((x) => x.id === r.id).reply, response.reply)
+  for (const t of [d, other, desk]) {
+    const snap = await data(t)
+    const doc = snap.doctors.find((x) => x.id === 2)
+    assert.equal(doc.rating, 4)
+    assert.equal(doc.reviewCount, 1)
+    assert.deepEqual(doc.tags, [{ tag: rating.tag, count: 1 }])
+    assert.ok(!JSON.stringify(snap).includes(rating.content))
+    assert.ok(!JSON.stringify(snap).includes(response.reply))
+  }
+})

@@ -1,3 +1,4 @@
+import { RatingStats, ReviewLink } from './reviews'
 import { QueueTicket } from './queue'
 import { periods, periodFor, canComplete, upcoming, visitOrder } from './schedule'
 import { Week } from './home'
@@ -241,7 +242,7 @@ export function Visits() {
         <Card style={row}>
           {[
             [doc.years + ' năm', 'Kinh nghiệm'],
-            [doc.rating + ' ★', 'Đánh giá'],
+            [doc.reviewCount ? doc.rating + ' ★' : '—', doc.reviewCount + ' đánh giá'],
             [
               free[0]?.hour || '—',
               free.length
@@ -321,8 +322,9 @@ export function Visits() {
             Nhắn tin với bác sĩ
           </Btn>
         )}
+        <RatingStats doc={doc} />
         {manage && (
-          <Btn kind="light" onPress={() => go('reviews')}>
+          <Btn kind="light" onPress={() => go('reviews', { doctor: doc.id })}>
             Đánh giá từ bệnh nhân
           </Btn>
         )}
@@ -775,7 +777,10 @@ export function Visits() {
               key={x.id}
               onPress={async () => {
                 await run('seen', { id: x.id })
-                if (x.appointment && x.title === 'Có kết quả bổ sung') go('result', { id: x.appointment })
+                if (x.title === 'Phản hồi đánh giá')
+                  go(x.appointment ? 'visitRating' : 'myReviews', { id: x.appointment })
+                else if (x.appointment && x.title === 'Có kết quả bổ sung')
+                  go('result', { id: x.appointment })
                 else if (x.appointment) go('detail', { id: x.appointment })
                 else if (x.title === 'Đã có giờ trống') go('shifts')
                 else if (x.title === 'Tin nhắn mới') tab('consult')
@@ -922,6 +927,7 @@ export function Visits() {
           Hủy lịch hẹn
         </Btn>
       )}
+      {patient && a.status === 'completed' && <ReviewLink a={a} />}
       {a.status === 'completed' && !admin && <Btn onPress={() => go('result', p)}>Xem kết quả khám</Btn>}
       {patient && (
         <Btn kind="link" onPress={() => go('hospital')}>

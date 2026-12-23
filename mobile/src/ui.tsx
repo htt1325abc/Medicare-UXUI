@@ -64,6 +64,7 @@ export type State = {
   messages: Row[]
   personal: Row[]
   promos: Row[]
+  reviewTags: string[]
   reviews: Row[]
   staff: Row[]
   reports: Row[]
@@ -850,7 +851,7 @@ export function DoctorCard({ d, onPress, edit }: any) {
           <View style={[row, { gap: 5, flexWrap: 'wrap' }]}>
             <Star color="#F69D14" fill="#F69D14" size={14} />
             <T w={700} s={12}>
-              {d.rating}
+              {d.reviewCount ? d.rating + ' (' + d.reviewCount + ')' : 'Chưa có đánh giá'}
             </T>
             <Muted s={11}> · </Muted>
             <T w={600} s={12} color={c.teal}>

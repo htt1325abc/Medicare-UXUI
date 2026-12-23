@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import { SitePicker } from './sites'
 import { initialInvite } from './invitation'
 import { View, Image, Platform } from 'react-native'
 import {
@@ -31,13 +32,19 @@ import {
   c,
   flex,
   useApp,
+  useScreenValue,
+  Row,
   useValidation,
 } from './ui'
 const team = process.env.EXPO_PUBLIC_TEAM_DEMO === '1'
 export function Auth({ enter }: any) {
   const { screen: s, go, back, p, run, toast } = useApp()
-  const [showDemo, toggleDemo] = useState(team)
-  const [invite, setInvite] = useState(p.invite || initialInvite)
+  const [site, chooseSite] = useScreenValue<Row>(
+    'selectedSite',
+    p.site || { id: 1, code: 'DN', name: 'Cơ sở chính' },
+  )
+  const [showDemo, toggleDemo] = useScreenValue('showDemo', team)
+  const [invite, setInvite] = useScreenValue('invite', p.invite || initialInvite)
   async function copyInvite() {
     try {
       await navigator.clipboard.writeText(location.origin + '/#invite=' + encodeURIComponent(invite.trim()))
@@ -77,7 +84,7 @@ export function Auth({ enter }: any) {
     />
   )
   async function tryRole(role: string) {
-    if (!team) return login(role + '@medicare.test', 'Medicare2026!')
+    if (!team) return login(role + '@medicare.test', 'Medicare2026!', 'DN')
     if (!valid()) return
     const res = await run('teamLogin', { role, invite: invite.trim() })
     if (res) enter(res.token)
@@ -143,8 +150,8 @@ export function Auth({ enter }: any) {
       </Page>
     )
   }
-  async function login(user = email, password = pass) {
-    const res = await run('login', { email: user, password, invite: invite.trim() })
+  async function login(user = email, password = pass, selected = site.code) {
+    const res = await run('login', { email: user, password, site: selected, invite: invite.trim() })
     if (res) enter(res.token)
   }
   if (s === 'login')
@@ -210,6 +217,7 @@ export function Auth({ enter }: any) {
         {(!team || !showDemo) && (
           <>
             <Card>
+              <SitePicker site={site} choose={chooseSite} invite={invite} />
               <Field
                 {...field('email')}
                 label="Số điện thoại hoặc email"
@@ -230,14 +238,14 @@ export function Auth({ enter }: any) {
               />
               {!team && (
                 <View style={{ alignSelf: 'flex-end' }}>
-                  <Link onPress={() => go('forgot', { email })}>Quên mật khẩu?</Link>
+                  <Link onPress={() => go('forgot', { email, site })}>Quên mật khẩu?</Link>
                 </View>
               )}
               <Btn onPress={() => valid() && login()}>Đăng nhập</Btn>
             </Card>
             <View style={[row, { justifyContent: 'center' }]}>
               <Muted>Chưa có tài khoản?</Muted>
-              <Link onPress={() => go('register', { invite })}>Đăng ký</Link>
+              <Link onPress={() => go('register', { invite, site })}>Đăng ký</Link>
             </View>
           </>
         )}
@@ -293,8 +301,8 @@ export function Auth({ enter }: any) {
       </Page>
     )
   async function otp() {
-    const res = await run('otp', { email })
-    if (res) go('otp', { email, code: res.code }, s === 'otp')
+    const res = await run('otp', { email, site: site.code })
+    if (res) go('otp', { email, site, code: res.code }, s === 'otp')
   }
   const reg = s === 'register'
   return (
@@ -337,6 +345,7 @@ export function Auth({ enter }: any) {
           />
         )}
         {reg && inviteField}
+        {reg && <SitePicker site={site} choose={chooseSite} invite={invite} />}
         {(s === 'reset' || reg) && (
           <>
             <Field
@@ -363,13 +372,26 @@ export function Auth({ enter }: any) {
           onPress={async () => {
             if (s === 'forgot') return otp()
             if (s === 'otp')
-              return code === p.code ? go('reset', { email, code }) : toast('Mã không chính xác.')
+              return code === p.code ? go('reset', { email, code, site }) : toast('Mã không chính xác.')
             if (!valid()) return
             if (reg) {
-              const r = await run('register', { email, password: pass, name, phone, invite: invite.trim() })
+              const r = await run('register', {
+                site: site.code,
+                email,
+                password: pass,
+                name,
+                phone,
+                invite: invite.trim(),
+              })
               if (r) go('welcome', r)
-            } else if (await run('reset', { email, password: pass, code: p.code }, 'Đã đặt lại mật khẩu'))
-              go('login', { email })
+            } else if (
+              await run(
+                'reset',
+                { site: site.code, email, password: pass, code: p.code },
+                'Đã đặt lại mật khẩu',
+              )
+            )
+              go('login', { email, site })
           }}
         >
           {reg ? 'Đăng ký' : s === 'forgot' ? 'Gửi mã xác thực' : s === 'otp' ? 'Xác thực' : 'Lưu mật khẩu'}

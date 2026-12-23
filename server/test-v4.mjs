@@ -1,6 +1,48 @@
 import { test, mock, after } from 'node:test'
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { join } from 'node:path'
+import { tmpdir } from 'node:os'
 delete process.env.DATABASE_URL
+process.env.TEAM_DEMO = '0'
+process.env.RENDER = 'false'
+// Never reuse a configured database. The optional pg run listens only on a private Unix socket.
+const postgres = process.argv.includes('--postgres')
+if (postgres) {
+  const dir = mkdtempSync(join(tmpdir(), 'medicare-pg-'))
+  const cluster = join(dir, 'db')
+  let running = false
+  process.on('exit', () => {
+    if (running) execFileSync('pg_ctl', ['-D', cluster, '-m', 'immediate', '-w', 'stop'])
+    rmSync(dir, { recursive: true, force: true })
+  })
+  execFileSync('initdb', [
+    '-U',
+    'postgres',
+    '--no-sync',
+    '--locale=C',
+    '-E',
+    'UTF8',
+    '-A',
+    'trust',
+    '-D',
+    cluster,
+  ])
+  execFileSync('pg_ctl', [
+    '-D',
+    cluster,
+    '-l',
+    join(dir, 'log'),
+    '-o',
+    "-c listen_addresses='' -k " + dir,
+    '-w',
+    'start',
+  ])
+  running = true
+  process.env.DATABASE_URL = 'postgresql://postgres@localhost/postgres?host=' + encodeURIComponent(dir)
+  process.env.SEED_DEMO = '1'
+}
 process.env.MED_DB = 'memory://'
 mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-21T11:17:00+07:00') })
 const { setup, db, transaction, rows, one, today } = await import('./db.mjs')
@@ -17,12 +59,25 @@ await call(
   a,
 )
 const desk = await login('desk')
+const sample = async () => {
+  if (!postgres) return call('sampleVisit', {}, a)
+  // External PostgreSQL disables the UI shortcut for inserting a sample visit.
+  const { id } = await one(
+    "insert into slots(doctor,day,hour) values(2,$1,'11:00') on conflict(doctor,day,hour) do update set enabled=true returning id",
+    today(),
+  )
+  return one(
+    "insert into appointments(slot,patient,booked_by,status,fee) values($1,1,3,'confirmed',200000) returning id",
+    id,
+  )
+}
 after(async () => {
-  await db.close()
+  if (postgres) await db.end()
+  else await db.close()
   mock.timers.reset()
 })
 test('Arrival passes are scoped, expire, rotate, and cannot be redeemed twice', async () => {
-  const { id } = await call('sampleVisit', {}, a)
+  const { id } = await sample()
   const issue = () => call('issuePass', { id }, p)
   const preview = (code) => call('previewPass', { code }, desk)
   await assert.rejects(call('issuePass', { id }, other), { status: 403 })
@@ -47,6 +102,25 @@ test('Arrival passes are scoped, expire, rotate, and cannot be redeemed twice', 
   await call('queueAction', { id, action: 'withdraw', version: 1, key: 'undo', reason: 'Thử thu hồi' }, desk)
   await assert.rejects(preview(code))
   const second = await issue()
+  const original = await one('select slot from appointments where id=$1', id)
+  await rows(
+    "update appointments set slot=(select id from slots where day=$1 and doctor=2 and hour='10:30') where id=$2",
+    today(),
+    id,
+  )
+  await assert.rejects(preview(second.code), { status: 409 })
+  await rows('update appointments set slot=$1 where id=$2', original.slot, id)
+  const off = await one(
+    "insert into time_off(doctor,starts,ends,first_hour,last_hour,state) values(2,$1,$1,'10:00','12:00','approved') returning id",
+    today(),
+  )
+  await assert.rejects(preview(second.code), { status: 409 })
+  await rows('delete from time_off where id=$1', off.id)
+  assert.equal((await preview(second.code)).id, id)
+  const now = Date.now()
+  mock.timers.setTime(now + 86400000)
+  await assert.rejects(issue(), { status: 409 })
+  mock.timers.setTime(now)
   await rows("update appointments set status='cancelled' where id=$1", id)
   await assert.rejects(preview(second.code))
 })
@@ -105,6 +179,7 @@ test('One review per completed visit, owner only, private notes and separate app
   await assert.rejects(call('review', rating, other), { status: 403 })
   await assert.rejects(call('review', rating, d), { status: 403 })
   await assert.rejects(call('review', { ...rating, id: 2 }, p))
+  await assert.rejects(call('review', { ...rating, id: 1 }, p), { status: 409 })
   for (const score of [0, 2.5, 6, '3']) await assert.rejects(call('review', { ...rating, score }, p))
   await assert.rejects(call('review', { ...rating, tag: 'Không hợp lệ' }, p))
   await call('appReview', { score: 1, content: 'Góp ý riêng' }, p)
@@ -127,4 +202,107 @@ test('One review per completed visit, owner only, private notes and separate app
     assert.ok(!JSON.stringify(snap).includes(rating.content))
     assert.ok(!JSON.stringify(snap).includes(response.reply))
   }
+})
+test('Family visit scores belong to the booking patient', async () => {
+  const family = await one(
+    "insert into personal(owner,kind,content) values(1,'family',$1) returning id",
+    JSON.stringify({ name: 'Người thân' }),
+  )
+  const slot = await one("insert into slots(doctor,day,hour) values(4,$1,'10:30') returning id", today(-3))
+  const visit = await one(
+    "insert into appointments(patient,family_id,booked_by,slot,status,fee) values(1,$1,1,$2,'completed',250000) returning id",
+    family.id,
+    slot.id,
+  )
+  const review = { id: visit.id, score: 5, tag: 'Đúng giờ' }
+  await assert.rejects(call('review', review, other), { status: 403 })
+  await call('review', review, p)
+  assert.equal((await data(p)).doctors.find((x) => x.id === 4).rating, 5)
+  assert.equal((await data(other)).reviews.length, 0)
+})
+test('Independent clinics enforce credentials, scope, lifecycle, schedules, balances and migration', async () => {
+  const payload = {
+    name: 'Phòng khám An Hải',
+    code: 'AH',
+    address: 'Số 2, An Hải',
+    manager: 'Quản trị An Hải',
+    email: 'admin@medicare.test',
+    password: 'BranchTest2026!',
+  }
+  await assert.rejects(call('createSite', payload, desk), { status: 403 })
+  await assert.rejects(call('createSite', payload, d), { status: 403 })
+  await assert.rejects(call('createSite', { ...payload, code: 'invalid code' }, a), { status: 400 })
+  const { id } = await call('createSite', payload, a)
+  await assert.rejects(call('createSite', payload, a), { status: 409 })
+  await assert.rejects(login('admin', 'AH'))
+  const loginAH = async () =>
+    (await call('login', { site: 'AH', email: payload.email, password: payload.password })).token
+  const local = await loginAH()
+  const arrival = await sample()
+  const pass = await call('issuePass', arrival, p)
+  await assert.rejects(call('previewPass', pass, local), { status: 409 })
+  assert.equal((await call('previewPass', pass, a)).id, arrival.id)
+  assert.equal((await data(local)).me.site.id, id)
+  assert.equal((await data(local)).appointments.length, 0)
+  assert.equal((await data(local)).ledger.entries.length, 0)
+  assert.equal((await data(local)).localSamples, false)
+  assert.equal((await data(local)).sites.length, 0)
+  await assert.rejects(call('createSite', { ...payload, code: 'OTHER' }, local), { status: 403 })
+  await assert.rejects(call('toggleSite', { id: 1, version: 1 }, a), { status: 403 })
+  await assert.rejects(data(local.replace(/^site\d+\./, '')))
+  await assert.rejects(data('site' + id + '.' + a))
+  const doc = await call(
+    'doctor',
+    {
+      name: 'Bác sĩ tại An Hải',
+      email: 'doctor@medicare.test',
+      specialty: 1,
+      years: 1,
+      fee: 125000,
+      visible: true,
+      password: 'Medicare2026!',
+    },
+    local,
+  )
+  const john = await call('register', {
+    site: 'AH',
+    name: 'Hồ sơ tại An Hải',
+    email: 'patient@medicare.test',
+    password: 'Medicare2026!',
+  })
+  const day = today(2),
+    hour = '10:00'
+  await call('slot', { id: doc.id, day, hour }, local)
+  const { slots } = await data(john.token)
+  assert.equal(slots.length, 1)
+  assert.ok(slots[0].room_id)
+  const visit = await call('hold', { id: slots[0].id, key: 'at-AH' }, john.token)
+  await call('pay', { id: visit.id, method: 'bank' }, john.token)
+  await call('confirm', { id: visit.id }, await login('doctor', 'AH'))
+  const mainSlot = (await data(p)).slots.find((x) => x.doctor === 2 && x.day === day && x.hour === hour)
+  assert.ok(mainSlot && !mainSlot.taken)
+  const mainVisit = await call('hold', { id: mainSlot.id, key: 'at-DN' }, p)
+  await call('pay', { id: mainVisit.id, method: 'counter' }, p)
+  assert.equal((await data(local)).ledger.entries[0].amount, 125000)
+  assert.equal(
+    (await data(a)).ledger.entries.some((x) => x.amount === 125000),
+    false,
+  )
+  assert.equal((await data(local)).appointments.length, 1)
+  assert.ok(!(await data(a)).patients.some((x) => x.name === 'Hồ sơ tại An Hải'))
+  assert.equal((await data(local)).doctors[0].reviewCount, 0)
+  await setup()
+  assert.equal((await data(local)).appointments[0].status, 'confirmed')
+  assert.equal((await data(a)).sites.length, 2)
+  const edit = { id, version: 1, address: 'Số 3', name: 'Phòng khám mới' }
+  await call('editSite', edit, a)
+  await assert.rejects(call('editSite', edit, a), { status: 409 })
+  assert.equal((await data(local)).me.site.address, 'Số 3')
+  await call('toggleSite', { id, version: 2 }, a)
+  assert.equal((await call('siteDirectory')).sites.length, 1)
+  await assert.rejects(data(local), { status: 401 })
+  await assert.rejects(loginAH())
+  await call('toggleSite', { id, version: 3 }, a)
+  await assert.rejects(data(local), { status: 401 })
+  assert.equal((await data(await loginAH())).appointments.length, 1)
 })

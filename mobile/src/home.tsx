@@ -174,7 +174,7 @@ function Ticket({ visit: a }: { visit: Row }) {
             BS. {a.doctor_name}
           </T>
           <T s={14} color="#D0F6F1">
-            {doc?.specialty_name || 'Khám trực tiếp'} · Bệnh viện Đà Nẵng
+            {doc?.specialty_name || 'Khám trực tiếp'} · {d.me.site.name}
           </T>
           {!!a.family_id && (
             <T s={14} color={mint} w={600}>
@@ -263,7 +263,10 @@ function PatientHome() {
   return (
     <Page root>
       <View style={[row, { justifyContent: 'space-between' }]}>
-        <Brand />
+        <View style={flex}>
+          <Brand />
+          {d.me.site.id !== 1 && <Muted>{d.me.site.name}</Muted>}
+        </View>
         <BellBtn />
       </View>
       <View style={[row, { marginBottom: 6 }]}>
@@ -451,7 +454,10 @@ function StaffHeader({ admin = false, day = '' }) {
   return (
     <View style={row}>
       <Hit onPress={() => tab('account')} style={[flex, { gap: 5 }]}>
-        <Label>{admin ? 'BỆNH VIỆN ĐÀ NẴNG' : ('BS. ' + d.me.name).toLocaleUpperCase('vi')}</Label>
+        <Label>
+          {admin ? d.me.site.name.toLocaleUpperCase('vi') : ('BS. ' + d.me.name).toLocaleUpperCase('vi')}
+        </Label>
+        {!admin && d.me.site.id !== 1 && <Muted>{d.me.site.name}</Muted>}
         <T s={25} w={700} style={titleStyle}>
           {admin ? 'Tổng quan' : day === d.day ? 'Lịch khám hôm nay' : 'Lịch khám ' + date(day).slice(0, 5)}
         </T>
@@ -1034,9 +1040,9 @@ export function Directory() {
       {!admin && !q && !sp && (
         <Card>
           <Menu
-            title="Bệnh viện Đà Nẵng"
+            title={d.me.site.name}
             icon={Hospital}
-            sub="124 Hải Phòng, Đà Nẵng"
+            sub={d.me.site.address}
             onPress={() => go('hospital')}
           />
         </Card>

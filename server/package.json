@@ -4,6 +4,8 @@
   "scripts": {
     "start": "node api.mjs",
     "test": "node --test test.mjs test-v4.mjs",
+    "test:pg": "node test-v4.mjs --postgres",
+    "test:upgrade": "node test-upgrade.mjs",
     "test:restart": "node test-restart.mjs",
     "test:web": "node test-web.cjs",
     "test:team": "node test-team.mjs"

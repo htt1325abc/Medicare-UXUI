@@ -33,6 +33,7 @@ import {
 } from 'lucide-react-native'
 export type Row = Record<string, any>
 export type State = {
+  sites: Row[]
   me: Row
   day: string
   clock: string
@@ -846,7 +847,7 @@ export function DoctorCard({ d, onPress, edit }: any) {
             {d.specialty_name} · {d.years} năm kinh nghiệm
           </Muted>
           <T w={600} color={c.ink}>
-            {cash(d.fee)} · BV Đà Nẵng
+            {cash(d.fee)} · {data.me.site.name}
           </T>
           <View style={[row, { gap: 5, flexWrap: 'wrap' }]}>
             <Star color="#F69D14" fill="#F69D14" size={14} />
@@ -919,7 +920,7 @@ export function Visit({ a, actions = true }: any) {
             )}
             <Muted s={12} lines={2}>
               {patient
-                ? (d?.specialty_name || 'Khám trực tiếp') + ' · BV Đà Nẵng'
+                ? (d?.specialty_name || 'Khám trực tiếp') + ' · ' + data.me.site.name
                 : data.me.role === 'doctor'
                   ? a.symptoms || 'Khám trực tiếp'
                   : 'BS. ' + a.doctor_name}

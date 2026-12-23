@@ -47,6 +47,97 @@ const shot = async (p, name) => {
       session(360, 'Bác sĩ'),
       session(430, 'Quản trị'),
     ])
+    if (process.argv.includes('--sites')) {
+      const branch = async () => {
+        const page = await b.newPage({ viewport: { width: 360, height: 820 } })
+        page.on('pageerror', (e) => errors.push(e.message))
+        pages.push(page)
+        page.setDefaultTimeout(12000)
+        await page.goto(base)
+        await click(page, 'Đăng nhập')
+        return page
+      }
+      const fill = async (page, fields) => {
+        for (const [label, value] of fields) await page.getByLabel(label, { exact: true }).fill(value)
+      }
+      await click(a, 'Cài đặt')
+      await click(a, 'Quản lý cơ sở')
+      await click(a, 'Thêm cơ sở')
+      await fill(a, [
+        ['Mã cơ sở', 'AH'],
+        ['Tên cơ sở', 'Phòng khám An Hải'],
+        ['Địa chỉ', 'Số 2, An Hải'],
+        ['Tên quản trị viên', 'Quản lý An Hải'],
+        ['Email cơ sở', 'admin@medicare.test'],
+        ['Mật khẩu ban đầu', 'BranchTest2026!'],
+      ])
+      await click(a, 'Tạo cơ sở và tài khoản')
+      await see(a, 'Phòng khám An Hải')
+      await shot(a, 'sites-admin')
+      const staff = await branch()
+      await click(staff, 'Chọn cơ sở')
+      await shot(staff, 'sites-picker')
+      await click(staff, 'Phòng khám An Hải')
+      await fill(staff, [
+        ['Số điện thoại hoặc email', 'admin@medicare.test'],
+        ['Mật khẩu', 'BranchTest2026!'],
+      ])
+      await click(staff, 'Đăng nhập')
+      await see(staff, 'PHÒNG KHÁM AN HẢI')
+      await click(staff, 'Bác sĩ')
+      await see(staff, '0 bác sĩ phù hợp')
+      await click(staff, '＋ Thêm')
+      await fill(staff, [
+        ['Họ và tên', 'Lê An'],
+        ['Email đăng nhập', 'doctor@medicare.test'],
+        ['Mật khẩu ban đầu', 'BranchDoc2026!'],
+      ])
+      await click(staff, 'Lưu bác sĩ')
+      await click(staff, 'Mở ca sáng và chiều')
+      await see(staff, '08:00')
+      const patient = await branch()
+      await click(patient, 'Đăng ký')
+      await click(patient, 'Chọn cơ sở')
+      await click(patient, 'Phòng khám An Hải')
+      await fill(patient, [
+        ['Họ và tên', 'Ngọc Mai'],
+        ['Email', 'patient@medicare.test'],
+        ['Mật khẩu', 'NewPatient!'],
+        ['Nhập lại mật khẩu', 'NewPatient!'],
+      ])
+      await click(patient, 'Đăng ký')
+      await click(patient, 'Khám phá MediCare+')
+      await see(patient, 'BS. Lê An')
+      await shot(patient, 'sites-patient')
+      await click(patient, '08:00')
+      await click(patient, 'Xem lại lịch hẹn')
+      await see(patient, 'Phòng khám An Hải')
+      await click(patient, 'Tiếp tục thanh toán')
+      await click(patient, 'Xác nhận đặt lịch')
+      await see(patient, 'Đã gửi yêu cầu đặt lịch')
+      await staff.reload()
+      await click(staff, 'Duyệt lịch hẹn')
+      await see(staff, 'Ngọc Mai')
+      await click(staff, 'Xác nhận')
+      await click(patient, 'Về trang chủ')
+      await see(patient, 'Đã xác nhận')
+      await shot(patient, 'sites-booked')
+      await click(p, 'Tìm bác sĩ, chuyên khoa')
+      await see(p, '6 bác sĩ phù hợp')
+      assert.equal(await find(p, 'BS. Lê An').count(), 0)
+      await click(a, 'Phòng khám An Hải')
+      await click(a, 'Đổi trạng thái')
+      await click(a, 'Xác nhận tạm ngừng')
+      await see(a, 'Tạm ngừng')
+      await see(patient, 'Số điện thoại hoặc email')
+      await see(staff, 'Số điện thoại hoặc email')
+      await see(d, 'Hàng chờ hôm nay')
+      assert.deepEqual(errors, [])
+      console.log(
+        'Branch creation, sign-in, staff roster, signup, appointment, isolation, live suspension passed',
+      )
+      return
+    }
     if (process.argv.includes('--reviews')) {
       await click(p, 'Hồ sơ')
       await click(p, 'Kết quả khám')

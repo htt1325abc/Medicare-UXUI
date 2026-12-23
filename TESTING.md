@@ -1,4 +1,36 @@
-# Kiểm thử MediCare+ V4.0 · 23/12/2026
+# Kiểm thử MediCare+ V4.4 · 23/12/2026
+
+[Tiêu chí nghiệm thu V4.1 đến V4.4](docs/PLAN-V4.md) · [Hướng dẫn dùng thử](README.md)
+
+Node 24.20.0 trên Linux. Dùng dữ liệu giả trong database tạm, không tạo ca, đánh giá hay cơ sở thử trên bản nhóm. Kết quả dưới đây đo hành vi của bản thử. Chưa đánh giá khả năng chịu tải hoặc vận hành tại bệnh viện.
+
+| Lệnh từ thư mục gốc | Kết quả |
+| --- | --- |
+| `npm test --prefix server` | 22/22 nhóm đạt trên PGlite. Gồm mã hết hạn, đổi giờ, đổi ngày, ca đóng, cấp số đồng thời, quyền quầy, thu hoàn, Excel, đánh giá trùng, người thân và cách ly hai cơ sở. |
+| `npm run test:pg --prefix server` | 5/5 nhóm của V4.1–4.4 trên PostgreSQL 16.16 qua pg. Dùng initdb và pg_ctl trong PATH, chạy bằng tài khoản thường. Tạo cluster tạm trên Unix socket riêng, không mở TCP và không sử dụng DATABASE_URL có sẵn. |
+| `npm run test:upgrade --prefix server` | Đạt. Dựng database V4.0 từ commit fbbc4dd trong lịch sử Git, kiểm tra lịch hẹn, phiên cũ, góp ý cũ, đánh giá mới và ca ở cơ sở thứ hai sau khi mở lại. Cần bản clone có commit đó. |
+| `npm run test:restart --prefix server` | Đạt. Khôi phục hàng chờ, bản nháp, kết quả và chuyển lượt mời sau khi khởi động lại. Hai bác sĩ cùng ID ở hai cơ sở nhận đúng tín hiệu WebSocket và thông báo cập nhật riêng. |
+| `npm run check --prefix mobile` và `npm test --prefix mobile` | TypeScript đạt, 9/9 bài kiểm tra đạt. |
+| `npm run export --prefix mobile` | Xuất mới bản web cục bộ thành công, không đặt EXPO_PUBLIC_TEAM_DEMO hay EXPO_PUBLIC_API_URL. |
+
+## Chrome và ba vai trò
+
+Chạy `npm run test:web --prefix server` riêng, sau đó thêm từng đối số trong bảng vào cuối lệnh. Tám kịch bản đều đạt. Mỗi lần tạo API riêng với đồng hồ cố định lúc 11 giờ 17 ngày 21/12/2026 tại Việt Nam. Có thể đặt biến SCREENSHOTS thành đường dẫn tuyệt đối đã tồn tại để xuất ảnh.
+
+| Đối số | Đối chiếu |
+| --- | --- |
+| Không có | Ba vai trò xuyên suốt lượt khám, 20 lần đổi trạng thái hàng chờ, kết nối lại, ký, nhắc thuốc, tái khám, đổi ca và danh sách chờ. |
+| `-- --arrival` | Nhập số và giải mã chính hình QR đã vẽ qua luồng camera mô phỏng. Đối chiếu trước khi nhận. Bác sĩ nhận A-001 và màn hình bệnh nhân ngừng hiện mã. |
+| `-- --ledger` | Đầu ca 100.000 đ, thu 200.000 đ, kiểm đếm 295.000 đ. Hệ thống báo thiếu 5.000 đ, lưu lý do khi chốt và hiển thị lại trong lịch sử. Hoàn tiền mặt và trực tuyến được kiểm tra riêng qua API. |
+| `-- --reviews` | Bệnh nhân chấm 4 sao, gửi ghi chú riêng. Bác sĩ thấy nhãn tổng hợp. Quản lý trả lời, bệnh nhân nhận phản hồi ngay và xem lại sau khi tải trang. |
+| `-- --sites` | Năm phiên từ hai cơ sở. Tạo quản trị, thêm bác sĩ, mở lịch, đăng ký bệnh nhân, đặt và duyệt lịch. Tạm ngừng đẩy hai phiên chi nhánh ra màn hình đăng nhập, giữ phiên DN. |
+| `-- --portraits`, `-- --v4`, `-- --large` | Chạy lại ba kịch bản V4.0 tương ứng bên dưới. Kiểm tra chữ 125% trên ba trang chủ ở 360, 390 và 430 px. |
+
+## Kiểm tra sau phát hành
+
+Dùng `npm run test:team --prefix server` với TEAM_URL, TEAM_CODE, DOCTOR_PASSWORD và ADMIN_PASSWORD được cấp riêng. Kiểm tra HTTPS, WSS, phiên bản web, mã mời, cơ sở gốc, lịch dùng chung, quyền xem đánh giá và sổ quầy. Không đưa thông tin đăng nhập vào Git. Thử máy thật riêng cho camera, quyền truy cập và thao tác khi mất mạng.
+
+## Kiểm thử MediCare+ V4.0 · 23/12/2026
 
 Chạy Node 24, `npm run check --prefix mobile`, `npm test --prefix mobile`, `npm test --prefix server` và `npm run test:restart --prefix server`. Xuất bản web cục bộ bằng `npm run export --prefix mobile` trước khi chạy các kịch bản Chrome. Mỗi kịch bản dùng PGlite tạm riêng.
 

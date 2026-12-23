@@ -35,6 +35,7 @@ import { Aftercare, ReminderForm } from '../src/aftercare'
 import { Care } from '../src/care'
 import { Office } from '../src/office'
 import { Reviews } from '../src/reviews'
+import { Facilities } from '../src/sites'
 import { Ledger } from '../src/ledger'
 import { Arrival } from '../src/arrival'
 import { Queue } from '../src/queue'
@@ -95,6 +96,7 @@ function Route({ s }: { s: string }) {
   if (s === 'aftercare') return <Aftercare />
   if (s === 'reminderForm') return <ReminderForm />
   if (['visitRating', 'doctorRatings', 'myReviews'].includes(s)) return <Reviews />
+  if (s === 'sites' || s === 'siteForm') return <Facilities />
   if (s === 'ledger') return <Ledger />
   if (s === 'arrival' || s === 'scan') return <Arrival />
   if (s === 'queue') return <Queue />
@@ -487,7 +489,7 @@ function App() {
                   <T w={700} s={21}>
                     Bỏ thay đổi chưa lưu?
                   </T>
-                  <T>Thông tin và ảnh vừa chỉnh sửa sẽ không được lưu.</T>
+                  <T>Các thay đổi vừa nhập sẽ không được lưu.</T>
                   <Btn onPress={() => confirmDiscard(false)}>Tiếp tục chỉnh sửa</Btn>
                   <Btn
                     kind="danger"
@@ -561,13 +563,17 @@ function App() {
             <View
               pointerEvents="none"
               style={{
-                position: 'absolute',
-                bottom: bottom + (root ? 86 : 16),
-                left: 16,
-                right: 16,
-                borderRadius: 15,
+                ...(root
+                  ? {
+                      position: 'absolute' as const,
+                      bottom: bottom + 86,
+                      left: 16,
+                      right: 16,
+                      borderRadius: 15,
+                    }
+                  : { paddingBottom: Math.max(12, bottom) }),
                 backgroundColor: c.navy,
-                padding: 15,
+                padding: 12,
                 elevation: 12,
               }}
             >

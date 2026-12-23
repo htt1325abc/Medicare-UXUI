@@ -190,7 +190,7 @@ export function Visits() {
           BS. {doc.name}
         </T>
         <Muted>{doc.specialty_name}</Muted>
-        <Muted s={12}>Bệnh viện Đà Nẵng</Muted>
+        <Muted s={12}>{d.me.site.name}</Muted>
       </View>
     </Card>
   )
@@ -233,7 +233,9 @@ export function Visits() {
               <T color="white" s={21} w={700}>
                 BS. {doc.name}
               </T>
-              <T color="#CDEAF5">{doc.specialty_name} · Bệnh viện Đà Nẵng</T>
+              <T color="#CDEAF5">
+                {doc.specialty_name} · {d.me.site.name}
+              </T>
             </View>
           </Hero>
         }
@@ -285,7 +287,9 @@ export function Visits() {
               doc.years +
               ' năm kinh nghiệm khám và tư vấn chuyên khoa ' +
               doc.specialty_name +
-              ' tại Bệnh viện Đà Nẵng.'}
+              ' tại ' +
+              d.me.site.name +
+              '.'}
         </Muted>
         <Section>Lịch khám gần nhất</Section>
         {free.length ? (
@@ -383,7 +387,9 @@ export function Visits() {
             <T s={16} w={600}>
               BS. {doc.name}
             </T>
-            <Muted>{doc.specialty_name} · Bệnh viện Đà Nẵng</Muted>
+            <Muted>
+              {doc.specialty_name} · {d.me.site.name}
+            </Muted>
           </View>
         </View>
         {follow && (
@@ -538,7 +544,7 @@ export function Visits() {
               <KV k="Người khám" v={member?.content.name || target?.name || d.me.name} />
               <KV k="Ngày khám" v={date(selection.day)} />
               <KV k="Thời gian" v={selection.hour + ' · 30 phút'} />
-              <KV k="Địa điểm" v="Bệnh viện Đà Nẵng" />
+              <KV k="Địa điểm" v={d.me.site.name} />
               <KV k="Lý do" v={sym} />
             </Card>
             <Card>
@@ -868,7 +874,7 @@ export function Visits() {
         <KV k="Người khám" v={a.patient_name} />
         <KV k="Ngày" v={date(a.day)} />
         <KV k="Thời gian" v={a.hour + ' · 30 phút'} />
-        <KV k="Địa điểm" v="BV Đà Nẵng" />
+        <KV k="Địa điểm" v={d.me.site.name} />
         {a.fee != null && <KV k="Phí khám" v={cash(a.fee)} />}
         {a.payment && <KV k="Thanh toán" v={payments[a.payment]} />}
         {a.symptoms && <KV k="Lý do khám" v={a.symptoms} />}

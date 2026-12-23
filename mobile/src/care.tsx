@@ -43,8 +43,7 @@ import {
   useApp,
   date,
 } from './ui'
-const hospitals = [
-  ['Bệnh viện Đà Nẵng', '124 Hải Phòng, Đà Nẵng'],
+const linkedHospitals = [
   ['Bệnh viện Vinmec Đà Nẵng', '30/4, Hải Châu, Đà Nẵng'],
   ['Bệnh viện Hoàn Mỹ', '291 Nguyễn Văn Linh, Đà Nẵng'],
 ]
@@ -72,6 +71,7 @@ import { Supplements } from './records'
 import { FollowCard } from './aftercare'
 export function Care() {
   const { data: d, screen: s, p, go, run, toast } = useApp()
+  const hospitals = [[d.me.site.name, d.me.site.address], ...linkedHospitals]
   const [name, N] = useState(p.name || ''),
     [value, V] = useState(''),
     [time, H] = useState('08:00'),
@@ -267,7 +267,7 @@ export function Care() {
             {title}
           </T>
           <Muted>{address}</Muted>
-          <Pill>Thông tin mẫu theo thiết kế</Pill>
+          <Pill>{p.id ? 'Cơ sở liên kết · Tham khảo' : 'Cơ sở đang chọn · ' + d.me.site.code}</Pill>
         </Card>
         {s === 'map' ? (
           <>

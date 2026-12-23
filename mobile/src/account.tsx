@@ -2,6 +2,7 @@ import appConfig from '../app.json'
 import React, { useState } from 'react'
 import { View, Switch } from 'react-native'
 import {
+  Building2,
   UserRound,
   LockKeyhole,
   Settings,
@@ -87,10 +88,17 @@ export function Account() {
           </View>
           <ChevronRight color={c.muted} size={18} />
         </Card>
+        <Menu
+          icon={ShieldCheck}
+          title={u.site.name + ' · ' + u.site.code}
+          sub="Đăng xuất để chọn cơ sở khác"
+          onPress={() => go('logout')}
+        />
         {manager && (
           <>
             <Section>Quản lý</Section>
             <Card>
+              {superuser && u.site.id === 1 && menu('Quản lý cơ sở', Building2, 'sites')}
               {menu('Thanh toán', Wallet, 'payments')}
               {menu('Báo cáo', ChartColumn, 'report')}
               {menu('Chuyên khoa', Stethoscope, 'manageSpecialties')}
@@ -110,7 +118,8 @@ export function Account() {
           {doctor && (
             <Menu title="Lịch làm việc" icon={CalendarClock} onPress={() => go('schedule', { id: u.id })} />
           )}
-          {(!d.team || !u.email.endsWith('@medicare.test')) && menu('Đổi mật khẩu', LockKeyhole, 'password')}
+          {(!d.team || u.site.id !== 1 || !u.email.endsWith('@medicare.test')) &&
+            menu('Đổi mật khẩu', LockKeyhole, 'password')}
           {menu('Thông báo', Bell, 'notices')}
           {patient && menu('Ngôn ngữ và quyền riêng tư', Languages, 'privacy', 'Tiếng Việt')}
         </Card>

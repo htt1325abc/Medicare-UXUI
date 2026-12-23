@@ -1,3 +1,4 @@
+import { tokenSite, chooseSite, manageSite, listSites } from './sites.mjs'
 import { feedbackData, reviewAction, tags } from './reviews.mjs'
 import { ledgerData, shiftCash, recordPayment, exportLedger } from './ledger.mjs'
 import { arrival } from './arrival.mjs'
@@ -40,14 +41,18 @@ const allowPatient = async (u, id) =>
     id,
     u.id,
   ))
-async function issue(u) {
+async function issue(u, site) {
   // Old shared staff sessions were issued without a password. Keep patient sessions valid.
-  const token = (team && u.role !== 'patient' ? 'staff.' : '') + randomBytes(32).toString('hex')
+  const token =
+    (team && u.role !== 'patient' ? 'staff.' : '') +
+    (site.id === 1 ? '' : 'site' + site.id + '.') +
+    randomBytes(32).toString('hex')
   await rows('insert into sessions(token,owner) values($1,$2)', hash(token), u.id)
   return { token, role: u.role }
 }
 const userFields = 'id,role,name,email,phone,info,active'
 export async function identify(token) {
+  const site = await chooseSite(tokenSite(token), check, true)
   const u = await one(
     'select ' +
       userFields +
@@ -59,7 +64,7 @@ export async function identify(token) {
     'Phiên đăng nhập đã hết. Hãy đăng nhập lại.',
     401,
   )
-  return u
+  return { ...u, site }
 }
 const price = (u) => u.role !== 'admin' || level(u) !== 'Lễ tân'
 async function snapshot(u) {
@@ -130,11 +135,12 @@ async function snapshot(u) {
     ...(await aftercare(u, appointments)),
     ledger: admin && price(u) ? await ledgerData() : null,
     me: u,
+    sites: isSuper(u) && u.site.id === 1 ? await listSites(true) : [],
     day: today(),
     clock: clock(),
     demo,
     team,
-    localSamples: isSuper(u) && demo && (team || !process.env.DATABASE_URL),
+    localSamples: u.site.id === 1 && isSuper(u) && demo && (team || !process.env.DATABASE_URL),
     doctors,
     slots,
     rooms: await rows('select * from rooms where active order by id'),
@@ -239,12 +245,16 @@ function extract(blocks) {
     .map(({ i }) => lines[i])
 }
 export async function service(op, b = {}, token = '') {
+  const auth = ['teamLogin', 'login', 'register', 'otp', 'reset']
+  if (team && ['teamLogin', 'login', 'register', 'siteDirectory'].includes(op))
+    check(invited(b.invite), 'Mã mời nhóm chưa đúng.', 403)
+  if (op === 'siteDirectory') return { sites: await listSites() }
+  const site = auth.includes(op) ? await chooseSite(b.site, check) : null
   if (team) {
     if (['otp', 'reset'].includes(op))
       check(false, 'Khôi phục mật khẩu thử nghiệm đã tắt trên bản nhóm.', 403)
-    if (['teamLogin', 'login', 'register'].includes(op))
-      check(invited(b.invite), 'Mã mời nhóm chưa đúng.', 403)
     if (op === 'teamLogin') {
+      check(site.id === 1)
       check(b.role === 'patient', 'Nhân viên cần đăng nhập bằng tài khoản riêng.', 403)
       const u = await one(
         'select id,role from accounts where email=$1 and role=$2 and active',
@@ -252,7 +262,7 @@ export async function service(op, b = {}, token = '') {
         b.role,
       )
       check(u, 'Tài khoản mẫu không khả dụng.', 409)
-      return issue(u)
+      return issue(u, site)
     }
   }
   if (op === 'login') {
@@ -265,7 +275,7 @@ export async function service(op, b = {}, token = '') {
       'Thông tin đăng nhập không đúng hoặc tài khoản bị khóa.',
       400,
     )
-    return issue(u)
+    return issue(u, site)
   }
   if (op === 'register') {
     check(demo, 'Chỉ cho phép đăng ký trên máy chủ thử nghiệm.', 403)
@@ -281,7 +291,7 @@ export async function service(op, b = {}, token = '') {
       str(b.phone, 16),
       digest(str(b.password)),
     )
-    return issue(u)
+    return issue(u, site)
   }
   if (op === 'otp') {
     check(demo, 'Máy chủ chưa cấu hình dịch vụ gửi mã.', 503)
@@ -291,12 +301,16 @@ export async function service(op, b = {}, token = '') {
     )
     check(u, 'Chỉ hỗ trợ khôi phục tài khoản bệnh nhân thử nghiệm.', 400)
     const code = String(randomInt(100000, 1000000))
-    resets.set(email(b.email), { id: u.id, code, end: Date.now() + 300000 })
+    resets.set(site.id + '-' + site.version + '-' + email(b.email), {
+      id: u.id,
+      code,
+      end: Date.now() + 300000,
+    })
     return { code }
   }
   if (op === 'reset') {
-    const v = resets.get(email(b.email))
-    resets.delete(email(b.email))
+    const v = resets.get(site.id + '-' + site.version + '-' + email(b.email))
+    resets.delete(site.id + '-' + site.version + '-' + email(b.email))
     check(
       v && v.end > Date.now() && v.code === b.code && str(b.password).length >= 8,
       'Mã không hợp lệ. Hãy yêu cầu mã mới.',
@@ -307,6 +321,7 @@ export async function service(op, b = {}, token = '') {
     return {}
   }
   const u = await identify(token)
+  if (['createSite', 'editSite', 'toggleSite'].includes(op)) return manageSite(op, b, u, check)
   await advanceOffers()
   const admin = u.role === 'admin',
     doctor = u.role === 'doctor',
@@ -345,7 +360,7 @@ export async function service(op, b = {}, token = '') {
   )
     return shiftAction(op, u, b, { manager, appointment, available, validatePatient, event, notify })
   if (op === 'sampleVisit') {
-    check(isSuper(u) && demo && (team || !process.env.DATABASE_URL))
+    check(u.site.id === 1 && isSuper(u) && demo && (team || !process.env.DATABASE_URL))
     const current = clock()
     const hour = current.slice(0, 3) + (current.slice(3) >= '30' ? '30' : '00')
     const patientAccount = await one(
@@ -400,7 +415,11 @@ export async function service(op, b = {}, token = '') {
     return {}
   }
   if (op === 'password') {
-    check(!team || !u.email.endsWith('@medicare.test'), 'Tài khoản mẫu dùng mã mời nhóm.', 403)
+    check(
+      !team || u.site.id !== 1 || !u.email.endsWith('@medicare.test'),
+      'Tài khoản mẫu dùng mã mời nhóm.',
+      403,
+    )
     const old = await one('select password from accounts where id=$1', u.id)
     check(
       verify(str(b.old), old.password) && str(b.password).length >= 8,

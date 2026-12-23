@@ -36,10 +36,7 @@ const methods: Record<string, string> = {
   momo: 'MoMo',
 }
 export function Ledger() {
-  const { data, go, run, p, back, toast } = useApp()
-  React.useEffect(() => {
-    toast('')
-  }, [])
+  const { data, go, run, p, back } = useApp()
   const [day, D] = useScreenValue('ledgerDay', data.day)
   const [mode, M] = useScreenValue('mode', 'Giao dịch')
   const [method, K] = useScreenValue('channel', 'Tất cả')

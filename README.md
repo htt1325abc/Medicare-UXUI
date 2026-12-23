@@ -1,8 +1,21 @@
-# Medicare-UXUI · V4.0
+# Medicare-UXUI · V4.4
 
 **MediCare+** là app đặt lịch và quản lý buổi khám bằng React Native, Expo và TypeScript. Bệnh nhân, bác sĩ và quản trị viên đăng nhập riêng, dùng cùng cơ sở dữ liệu PostgreSQL. Giao diện tiếng Việt dựa trên ba bản xuất Figma của dự án.
 
 [Xem kế hoạch một ngày](PLAN.md) · [Xem kết quả kiểm thử](TESTING.md) · [Xem schema PostgreSQL](server/schema.sql) · [Kế hoạch và mô phỏng V3](docs/PLAN-V3.md)
+
+## Dùng thử V4.1–V4.4
+
+[Mở bản nhóm](https://medicare-uxui.onrender.com) · [Kế hoạch và tiêu chí nghiệm thu](docs/PLAN-V4.md) · [Vận hành nhiều cơ sở](docs/TEAM.md)
+
+| Chức năng | Thao tác và kết quả |
+| --- | --- |
+| **V4.1 · Tiếp nhận QR** | Với lịch đã xác nhận, bệnh nhân chọn **Mã tiếp nhận QR → Tạo mã QR** từ 30 phút trước giờ khám đến cuối ngày. Tại **Tiếp nhận hôm nay → Quét hoặc nhập mã**, quầy quét bằng camera hoặc nhập 10 số, kiểm tra tên, bác sĩ và giờ rồi **Xác nhận cấp số**. Mã dùng một lần, tối đa 5 phút. Tạo lại sẽ thay mã cũ. Cách tra mã MC vẫn dùng được. |
+| **V4.2 · Thu hoàn và chốt ca** | Quản lý vào **Cài đặt → Thanh toán → Sổ thu hoàn và chốt ca** để mở ca và ghi tiền đầu ca. Quay lại **Thanh toán** để thu hoặc hoàn. Khi chốt, nhập tiền kiểm đếm và lý do nếu lệch. Mỗi cơ sở mở một ca tiền mặt tại một thời điểm. Các khoản trực tuyến mô phỏng ghi riêng, không cộng vào tiền mặt. |
+| **V4.3 · Đánh giá lượt khám** | Bệnh nhân vào **Hồ sơ → Kết quả khám**, mở kết quả rồi đánh giá một lần. Quản lý trả lời từ **Đánh giá chưa trả lời**. Bác sĩ xem **Cá nhân → Đánh giá của bệnh nhân**. Chỉ người gửi và quản lý xem được nhận xét tự nhập và phản hồi. Điểm bác sĩ chỉ tính từ lượt đã hoàn thành. |
+| **V4.4 · Nhiều cơ sở** | Super admin tại DN vào **Cài đặt → Quản lý cơ sở → Thêm cơ sở**. Cấp tài khoản quản trị đầu tiên. Mở tab mới, nhập mã mời trên bản nhóm, chọn **Tài khoản riêng → Chọn cơ sở**, đăng nhập, thêm bác sĩ và mở giờ. Đăng ký bệnh nhân tại đúng cơ sở để đặt thử. Tạm ngừng sẽ thu hồi các phiên tại cơ sở đó. |
+
+Dùng dữ liệu giả. Bệnh nhân mẫu dùng chung tại DN nên mọi người trong nhóm chỉ có thể đánh giá một lần cho cùng lượt mẫu. Để thử độc lập, tạo bệnh nhân riêng và hoàn thành lượt khám mới. Camera trên web cần HTTPS hoặc localhost và quyền của người dùng.
 
 ## V4.0 trên web
 
@@ -90,11 +103,12 @@ Thời gian do server tính theo giờ Việt Nam. Lịch ngày mai chưa thể 
 
 **Đặt cho người thân**. Vào **Hồ sơ → Hồ sơ gia đình** để thêm tên và mối quan hệ. Chọn **Đặt lịch cho…** hoặc đổi người khám tại bước 1. Chủ tài khoản quản lý lịch và xem kết quả. Bác sĩ xem lịch sử đúng người. Khi có lịch đang giữ, chờ hoặc xác nhận, ứng dụng chặn xóa hồ sơ. Khi đã xóa, thông tin lịch sử vẫn được lưu. Mỗi tài khoản chỉ đặt được một lịch trong cùng một khung giờ.
 
-**Báo cáo**. Vào **Quản trị → Xem báo cáo** để xem các lượt đã thu theo ngày khám. Khoảng 7 ngày hiển thị từng ngày, 30 và 90 ngày lần lượt nhóm 5 và 15 ngày mỗi cột. Bộ lọc áp dụng cho tổng, biểu đồ và tệp xuất. Ở Tổng quan, hàng đầu thể hiện ngày đang chọn, danh sách cần xử lý bao gồm mọi ngày.
+**Báo cáo**. Vào **Quản trị → Xem báo cáo** để xem các lượt đã thu theo ngày khám. Khoảng 7 ngày hiển thị từng ngày, 30 và 90 ngày lần lượt nhóm 5 và 15 ngày mỗi cột. Bộ lọc áp dụng cho tổng, biểu đồ và tệp xuất. Trong Excel, trang **Sổ thu hoàn** dùng ngày ghi giao dịch theo giờ Việt Nam từ V4.2. Doanh thu ngày khám và dòng tiền trong ngày có thể khác nhau. Không tự gán ngày thu cho dữ liệu cũ. Ở Tổng quan, hàng đầu thể hiện ngày đang chọn, danh sách cần xử lý bao gồm mọi ngày.
 
 ## Android và iOS
 
-- **APK thử nghiệm** dùng trên máy ảo Android x86_64 hoặc thiết bị Android ARM64. Chạy máy chủ trên máy tính trước khi đăng nhập. Máy ảo chuẩn truy cập 10.0.2.2:4310. Với điện thoại Android kết nối USB đã bật gỡ lỗi, chạy `adb reverse tcp:4310 tcp:4310` để chuyển tiếp cổng đến máy tính. Nếu rút cáp, app cần kết nối backend khác.
+- **APK nhóm V4.4** dùng máy chủ Render và mã mời. Khi tự dựng bản nhóm, đặt `EXPO_PUBLIC_TEAM_DEMO=1` và `EXPO_PUBLIC_API_URL=https://medicare-uxui.onrender.com` trong môi trường build.
+- **APK cục bộ** dùng trên máy ảo Android x86_64 hoặc thiết bị Android ARM64. Chạy máy chủ trên máy tính trước khi đăng nhập. Máy ảo chuẩn truy cập 10.0.2.2:4310. Với điện thoại Android kết nối USB đã bật gỡ lỗi, chạy `adb reverse tcp:4310 tcp:4310` để chuyển tiếp cổng đến máy tính. Nếu rút cáp, app cần kết nối backend khác.
 - **Tự build** cần JDK 17, Android SDK và máy ảo đang chạy. Từ thư mục mobile chạy `npx expo run:android`. Để tạo bản nội bộ có sẵn JS chạy `npx expo prebuild -p android`, sau đó trong mobile/android chạy `./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a,x86_64`. Đây là bản ký thử, chưa cấu hình khóa phát hành cửa hàng.
 - **iOS** dùng macOS và Xcode, chạy `npx expo run:ios` trong mobile. Chưa kiểm thử trên iOS. Dùng bản build native để gọi video, không dùng Expo Go.
 - **Đổi API** bằng EXPO_PUBLIC_API_URL trước khi build. Không đưa khóa máy chủ vào biến EXPO_PUBLIC. Trong phát triển web, chạy `npm run web --prefix mobile` bên cạnh server. Phím quay lại trong app hoạt động qua mũi tên trên màn hình hoặc nút Back của Android.

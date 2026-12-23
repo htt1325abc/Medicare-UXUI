@@ -26,6 +26,10 @@ try {
   assert.ok(entry)
   const js = await (await fetch(origin + entry)).text()
   assert.ok(js.includes('teamLogin') && !js.includes(TEAM_CODE))
+  assert.ok(js.includes('createSite'))
+  await call('siteDirectory', {}, '', 403)
+  const directory = await call('siteDirectory', { invite: TEAM_CODE })
+  assert.ok(directory.sites.every((s) => s.active) && directory.sites.some((s) => s.code === 'DN'))
   const login = { email: 'admin@medicare.test', password: 'Medicare2026!' }
   await call('login', login, '', 403)
   await call('teamLogin', { role: 'admin', invite: 'invalid' }, '', 403)
@@ -46,6 +50,11 @@ try {
     const data = await call('data', {}, result.token)
     assert.equal(data.me.role, role)
     assert.equal(data.team, true)
+    assert.equal(data.me.site.code, 'DN')
+    assert.ok(data.doctors.every((doc) => Number.isInteger(doc.reviewCount)))
+    if (role === 'admin') assert.ok(Array.isArray(data.ledger.entries))
+    else assert.equal(data.ledger, null)
+    if (role === 'doctor') assert.deepEqual(data.reviews, [])
     snapshots.push(data)
   }
   assert.equal(snapshots[2].results.length, 0)

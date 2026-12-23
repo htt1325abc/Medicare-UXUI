@@ -80,6 +80,27 @@ export const schedule = [
   '15:30',
   '16:00',
 ]
+// The registry lives in the original schema. Branch schemas never fall back to it.
+// Only server-issued positive numeric IDs can become part of an SQL identifier.
+export const registry = (team ? 'medicare' : 'public') + '.clinic_sites'
+function schemaName(id) {
+  if (!Number.isSafeInteger(id) || id < 1) throw Error('Invalid facility')
+  return id === 1 ? (team ? 'medicare' : 'public') : 'medicare_branch_' + id
+}
+export async function selectSchema(id) {
+  if (!scope.getStore()) throw Error('Facility selection requires a transaction')
+  await rows('SET LOCAL search_path TO ' + schemaName(id))
+}
+export async function initBranch(id, create = false) {
+  const name = schemaName(id)
+  if (create) await rows('CREATE SCHEMA ' + name)
+  await rows('REVOKE ALL ON SCHEMA ' + name + ' FROM PUBLIC')
+  await selectSchema(id)
+  const sql = await readFile(new URL('./schema.sql', import.meta.url), 'utf8')
+  if (db.exec) await db.exec(sql)
+  else await scope.getStore().query(sql)
+  await ensureRooms()
+}
 export async function setup() {
   const sql = await readFile(new URL('./schema.sql', import.meta.url), 'utf8')
   if (db.exec) await db.exec(sql)
@@ -92,7 +113,26 @@ export async function setup() {
       }
       await scope.getStore().query(sql)
     })
-  await transaction(ensureRooms)
+  await transaction(async () => {
+    if (team) await rows('SELECT pg_advisory_xact_lock(431033)')
+    await rows(
+      'CREATE TABLE IF NOT EXISTS ' +
+        registry +
+        ' (id serial PRIMARY KEY,code text UNIQUE NOT NULL,name text NOT NULL,address text NOT NULL,active boolean NOT NULL DEFAULT true,version int NOT NULL DEFAULT 1)',
+    )
+    await rows('ALTER TABLE ' + registry + ' ENABLE ROW LEVEL SECURITY')
+    await rows(
+      'insert into ' +
+        registry +
+        "(code,name,address) select 'DN','Bệnh viện Đà Nẵng','124 Hải Phòng, Đà Nẵng' where not exists(select 1 from " +
+        registry +
+        ' where id=1) on conflict do nothing',
+    )
+    await ensureRooms()
+  })
+  for (const { id } of await rows('select id from ' + registry + ' where id>1 order by id')) {
+    await transaction(() => initBranch(id))
+  }
   if (process.env.DATABASE_URL && !team && process.env.SEED_DEMO !== '1') return
   await transaction(async () => {
     if (team) await rows('SELECT pg_advisory_xact_lock(431033)')

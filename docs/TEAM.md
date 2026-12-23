@@ -19,7 +19,7 @@ Một dịch vụ Render phục vụ bản Expo web, API và WebSocket trên cù
 4. Nhập `DATABASE_URL` trong Render bằng URI ở bước 2. Chỉ lưu ở phía máy chủ. Không đưa giá trị vào Git, EXPO_PUBLIC hoặc ảnh chụp màn hình.
 5. Khi dịch vụ báo Live, mở đường dẫn `/healthz` trên tên miền của dịch vụ. Kiểm tra phản hồi `{"status":"ok"}`. Mở **Supabase → Table Editor**, chọn schema `medicare`. Các bảng được tạo trong lần khởi động đầu tiên. Không cần mở schema qua Data API.
 
-## Chia sẻ bản nhóm
+## Chia sẻ bản online
 
 Chỉ gửi URL gốc HTTPS. Người mới chọn **Đăng ký** rồi nhập họ tên, email và mật khẩu. Nhân viên đăng nhập bằng tài khoản riêng do quản trị cấp. Web và APK V4.5 dùng cùng API. Mở ba phiên riêng, đăng nhập đúng cơ sở, đối chiếu lịch qua **Cài đặt → Cơ sở dữ liệu → appointments**. Nếu trình diễn nút **Tạo hoặc mở lịch mẫu giờ này**, dùng tài khoản patient@medicare.test tại DN với mật khẩu riêng. Lịch mẫu không chuyển sang bệnh nhân khác vừa đăng ký.
 

@@ -41,7 +41,7 @@ try {
     tokens.push(result.token)
     const data = await call('data', {}, result.token)
     assert.equal(data.me.role, role)
-    assert.equal(data.team, true)
+    assert.equal(data.team, false)
     assert.equal(data.me.site.code, 'DN')
     assert.ok(data.doctors.every((doc) => Number.isInteger(doc.reviewCount)))
     if (role === 'admin') assert.ok(Array.isArray(data.ledger.entries))

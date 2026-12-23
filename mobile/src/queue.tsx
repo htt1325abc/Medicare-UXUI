@@ -459,8 +459,7 @@ export function Queue() {
       {d.localSamples && (
         <Card>
           <Muted>
-            Dữ liệu thử · Dùng tài khoản bệnh nhân mẫu và BS. Nguyễn Văn Minh. Lịch được lưu vào{' '}
-            {d.team ? 'dữ liệu chung của nhóm' : 'cơ sở dữ liệu cục bộ'}.
+            Dữ liệu thử · Dùng tài khoản bệnh nhân mẫu và BS. Nguyễn Văn Minh. Lịch được lưu riêng tại cơ sở đang chọn.
           </Muted>
           <Btn
             kind="light"

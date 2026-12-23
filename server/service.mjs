@@ -125,7 +125,7 @@ async function snapshot(u) {
     day: today(),
     clock: clock(),
     demo,
-    team,
+    team: false,
     localSamples: u.site.id === 1 && isSuper(u) && demo && (team || !process.env.DATABASE_URL),
     doctors,
     slots,
@@ -700,11 +700,6 @@ export async function service(op, b = {}, token = '') {
   if (op === 'lock') {
     check(manager && id !== u.id)
     const a = await one('select * from accounts where id=$1', id)
-    check(
-      !team || !['patient@medicare.test', 'doctor@medicare.test', 'admin@medicare.test'].includes(a?.email),
-      'Giữ tài khoản mẫu cho cả nhóm.',
-      403,
-    )
     check(a && (a.role === 'patient' || (isSuper(u) && a.info.level !== 'Super admin')))
     await rows('update accounts set active=not active where id=$1', id)
     await rows('delete from sessions where owner=$1', id)

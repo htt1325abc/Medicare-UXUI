@@ -15,7 +15,7 @@
 
 ## Dùng thử V4.1–V4.4
 
-[Mở bản nhóm](https://medicare-uxui.onrender.com) · [Kế hoạch và tiêu chí nghiệm thu](docs/PLAN-V4.md) · [Vận hành nhiều cơ sở](docs/TEAM.md)
+[Mở bản online](https://medicare-uxui.onrender.com) · [Kế hoạch và tiêu chí nghiệm thu](docs/PLAN-V4.md) · [Vận hành nhiều cơ sở](docs/TEAM.md)
 
 | Chức năng | Thao tác và kết quả |
 | --- | --- |
@@ -79,11 +79,11 @@ Mật khẩu khởi tạo cho dữ liệu mẫu là `Medicare2026!`. Chỉ dùng
 
 Đăng nhập bằng Super admin hoặc Quản lý. Vào **Bác sĩ → Thêm → Chọn ảnh**, hoặc mở hồ sơ bác sĩ và chọn **Chỉnh sửa → Đổi ảnh**. Dùng **Gỡ ảnh** để chuyển sang chữ viết tắt của tên. **Hoàn tác** trả về ảnh đang lưu. Chọn **Lưu bác sĩ** để áp dụng cho các phiên đang mở.
 
-Ảnh JPG, PNG và WebP tối đa 5 MB và 32 megapixel. Chọn ảnh có khuôn mặt ở giữa vì app cắt vuông theo tâm. Máy chủ chỉ giữ bản JPEG 360 × 360 px trong bảng `doctor_photos` của PostgreSQL. Chỉ dùng ảnh minh họa trong bản thử nhóm. Nhân viên đăng nhập bằng tài khoản và mật khẩu riêng.
+Ảnh JPG, PNG và WebP tối đa 5 MB và 32 megapixel. Chọn ảnh có khuôn mặt ở giữa vì app cắt vuông theo tâm. Máy chủ chỉ giữ bản JPEG 360 × 360 px trong bảng `doctor_photos` của PostgreSQL. Chỉ dùng ảnh minh họa trong bản thử online. Nhân viên đăng nhập bằng tài khoản và mật khẩu riêng.
 
 ## Thử trong vài phút
 
-1. Mở ba tab và đăng nhập bằng ba vai trò trên. Tại **Quản trị → Tổng quan → Tiếp nhận hôm nay**, cuộn xuống cuối và chọn **Tạo hoặc mở lịch mẫu giờ này**. Nút dành cho Super admin của bản thử cục bộ hoặc bản nhóm. Thao tác tạo lịch đã xác nhận với tài khoản mẫu vào mốc 00 hoặc 30 phút vừa qua. Nếu giờ đã kín, chọn lịch xác nhận khác của đúng bác sĩ hoặc thử lại vào mốc tiếp theo.
+1. Mở ba tab và đăng nhập bằng ba vai trò trên. Tại **Quản trị → Tổng quan → Tiếp nhận hôm nay**, cuộn xuống cuối và chọn **Tạo hoặc mở lịch mẫu giờ này**. Nút dành cho Super admin của bản thử cục bộ hoặc bản online. Thao tác tạo lịch đã xác nhận với tài khoản mẫu vào mốc 00 hoặc 30 phút vừa qua. Nếu giờ đã kín, chọn lịch xác nhận khác của đúng bác sĩ hoặc thử lại vào mốc tiếp theo.
 2. **Bệnh nhân** đưa mã MC trên trang chủ. Tại quầy, tìm mã, đối chiếu họ tên rồi chọn **Xác nhận đã đến**. Bệnh nhân thấy số phiếu, tên người khám, phòng và số lượt trước mình. Có thể mở lại từ **Lịch hẹn → Phiếu khám hôm nay**.
 3. **Bác sĩ → Hàng chờ hôm nay** mở lượt đầu tiên đủ điều kiện. Chọn **Gọi** rồi **Bắt đầu khám**. Có thể gọi lại, tạm bỏ lượt hoặc đưa người vừa quay lại vào hàng. Phiếu bệnh nhân tự đổi trạng thái. Khi hoàn tất, bệnh nhân mở kết quả và phòng được giải phóng.
 4. **Quản trị → Cài đặt → Cơ sở dữ liệu** xem rooms, slots, visit_queue, appointments và events. Dùng **Tải lại** trên bảng đang mở. Báo cáo 7/30/90 ngày có thời gian chờ và tỷ lệ vắng.
@@ -135,7 +135,7 @@ PGlite mặc định lưu tại server/data, một tiến trình server cho mỗ
 
 ## Phạm vi sử dụng
 
-Chỉ dùng với dữ liệu giả. Mặc định server chỉ lắng nghe trên 127.0.0.1. Bản thử hỗ trợ HTTP cục bộ và thanh toán giả lập. Giữ server cục bộ trong mạng riêng. Chỉ dùng cấu hình bản nhóm khi triển khai lên Internet. Chưa tích hợp gửi SMS, thu tiền thật, ký số hoặc kiểm định hệ thống y tế.
+Chỉ dùng với dữ liệu giả. Mặc định server chỉ lắng nghe trên 127.0.0.1. Bản thử hỗ trợ HTTP cục bộ và thanh toán giả lập. Giữ server cục bộ trong mạng riêng. Chỉ dùng cấu hình Render và Supabase khi triển khai lên Internet. Chưa tích hợp gửi SMS, thu tiền thật, ký số hoặc kiểm định hệ thống y tế.
 
 Trợ lý dùng TextRank để chọn tối đa ba câu có sẵn. Bác sĩ duyệt trước khi dùng. Không gửi hồ sơ sang API AI, không tạo chẩn đoán hay chỉ định điều trị. Nhắc thuốc dùng thông báo cục bộ nếu hệ điều hành cấp quyền. Thông báo quản trị nằm trong hộp thư ứng dụng. Video WebRTC cần hai bên cùng mở cuộc gọi trong hội thoại đã có tin nhắn, có quyền camera và micro trên mạng hỗ trợ kết nối trực tiếp. Chưa cấu hình TURN. Dữ liệu bệnh viện và danh bạ là dữ liệu minh họa.
 

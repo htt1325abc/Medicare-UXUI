@@ -32,9 +32,16 @@ try {
   await call('register', { email: 'rejected@example.test' }, '', 403)
   await call('otp', login, '', 403)
   await call('teamLogin', { role: 'admin', invite: TEAM_CODE }, '', 403, 'https://example.invalid')
+  for (const role of ['admin', 'doctor']) await call('teamLogin', { role, invite: TEAM_CODE }, '', 403)
   const snapshots = []
   for (const role of ['patient', 'doctor', 'admin']) {
-    const result = await call('teamLogin', { role, invite: TEAM_CODE })
+    const password = process.env[role.toUpperCase() + '_PASSWORD']
+    if (role !== 'patient' && !password)
+      throw Error('Set DOCTOR_PASSWORD and ADMIN_PASSWORD to test staff access')
+    const result =
+      role === 'patient'
+        ? await call('teamLogin', { role, invite: TEAM_CODE })
+        : await call('login', { email: role + '@medicare.test', password, invite: TEAM_CODE })
     tokens.push(result.token)
     const data = await call('data', {}, result.token)
     assert.equal(data.me.role, role)

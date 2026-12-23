@@ -1,5 +1,15 @@
 import React, { useState, useEffect, useRef } from 'react'
-import { View, BackHandler, ActivityIndicator, Platform, AppState, Animated, StatusBar } from 'react-native'
+import {
+  View,
+  BackHandler,
+  AccessibilityInfo,
+  Modal,
+  ActivityIndicator,
+  Platform,
+  AppState,
+  Animated,
+  StatusBar,
+} from 'react-native'
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
 import { useFonts } from 'expo-font'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -128,8 +138,10 @@ function App() {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null),
     running = useRef(false),
     fade = useRef(new Animated.Value(1)).current
-  const { bottom, top } = useSafeAreaInsets()
+  const { bottom } = useSafeAreaInsets()
   const { name: screen, p, memory } = stack[stack.length - 1]
+  const [discard, confirmDiscard] = useState(false)
+  const [reduceMotion, reduce] = useState(true)
   const [leavingPay, setLeavingPay] = useState(false)
   const go: Nav = (name, p = {}, replace = false) => {
     setStack((prev) => {
@@ -159,6 +171,8 @@ function App() {
     refetchInterval: 10000,
   })
   const enter = async (key: string) => {
+    if (Platform.OS === 'web') sessionStorage.removeItem('booking')
+    confirmDiscard(false)
     client.clear()
     setLeavingPay(false)
     setToken(key)
@@ -190,6 +204,10 @@ function App() {
     }
   }
   function back() {
+    if (memory.dirty) {
+      confirmDiscard(!discard)
+      return
+    }
     if (screen === 'pay') {
       if (leavingPay) {
         setLeavingPay(false)
@@ -215,10 +233,66 @@ function App() {
     Promise.all([load('session'), load('seen')])
       .then(([v, seen]) => {
         setToken(v || '')
-        tab(v ? 'home' : seen ? 'login' : 'start')
+        tab(
+          v
+            ? Platform.OS === 'web' && sessionStorage.getItem('booking')
+              ? 'resume'
+              : 'home'
+            : seen
+              ? 'login'
+              : 'start',
+        )
       })
       .catch(() => setToken(''))
   }, [])
+  useEffect(() => {
+    if (!data || Platform.OS !== 'web') return
+    if (screen === 'resume') {
+      try {
+        const { id, day, slot } = JSON.parse(sessionStorage.getItem('booking') || '{}')
+        if (
+          data.me.role === 'patient' &&
+          data.doctors.some((x) => x.id === id && x.visible) &&
+          day >= data.day &&
+          data.slots.some((x) => x.doctor === id && x.day === day)
+        ) {
+          const available = data.slots.find(
+            (x) =>
+              x.doctor === id &&
+              x.day === day &&
+              x.id === slot &&
+              x.enabled &&
+              !x.taken &&
+              x.day + x.hour > data.day + data.clock,
+          )
+          setStack([
+            { name: 'home', p: {}, memory: {} },
+            {
+              name: 'book',
+              p: { id, day, slot: available?.id, restored: true, lost: !!slot && !available },
+              memory: {},
+            },
+          ])
+          return
+        }
+      } catch {
+        /* Ignore stale or malformed tab state. */
+      }
+      tab('home')
+      toast('Lịch cũ không còn phù hợp. Vui lòng chọn lại.')
+    }
+    if (screen !== 'book' && screen !== 'review') sessionStorage.removeItem('booking')
+  }, [data, screen])
+  useEffect(() => {
+    if (Platform.OS !== 'web') return
+    const unload = (e: BeforeUnloadEvent) => {
+      if (!memory.dirty) return
+      e.preventDefault()
+      e.returnValue = true
+    }
+    window.addEventListener('beforeunload', unload)
+    return () => window.removeEventListener('beforeunload', unload)
+  }, [memory])
   useEffect(() => {
     if ((err as any)?.status === 401) enter('')
   }, [err])
@@ -260,9 +334,19 @@ function App() {
     }
   }, [token])
   useEffect(() => {
-    fade.setValue(0.5)
+    AccessibilityInfo.isReduceMotionEnabled().then(reduce)
+    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', reduce)
+    return () => sub.remove()
+  }, [])
+  useEffect(() => {
+    if (reduceMotion) {
+      fade.stopAnimation()
+      fade.setValue(1)
+      return
+    }
+    fade.setValue(0.8)
     Animated.timing(fade, { toValue: 1, duration: 180, useNativeDriver: Platform.OS !== 'web' }).start()
-  }, [screen])
+  }, [screen, reduceMotion])
   const nav = tabs[data?.me.role || 'patient']
   const root = !!data && nav.some((x) => x[0] === screen)
   const dark =
@@ -290,7 +374,7 @@ function App() {
         <View style={{ flex: 1, width: '100%', maxWidth: 520, backgroundColor: c.bg }}>
           <StatusBar barStyle={dark ? 'light-content' : 'dark-content'} />
           <Animated.View style={[flex, { opacity: fade }]} key={screen + stack.length}>
-            {(!loaded && !error) || token === null || (token && !data) ? (
+            {(!loaded && !error) || token === null || (token && (!data || screen === 'resume')) ? (
               <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', gap: 20 }}>
                 {loaded && <Brand />}
                 {err ? (
@@ -356,13 +440,55 @@ function App() {
                       )}
                       <I color={on ? c.blue : c.muted} size={21} strokeWidth={on ? 2.4 : 1.8} />
                     </View>
-                    <T s={11} center color={on ? c.blue : c.muted} w={on ? 700 : 500}>
+                    <T s={12} center color={on ? c.blue : c.muted} w={on ? 700 : 500}>
                       {title}
                     </T>
                   </Hit>
                 )
               })}
             </View>
+          )}
+          {discard && (
+            <Modal transparent visible onRequestClose={() => confirmDiscard(false)}>
+              <View
+                style={{
+                  flex: 1,
+                  justifyContent: 'flex-end',
+                  alignItems: 'center',
+                  backgroundColor: '#102F3B77',
+                }}
+              >
+                <View
+                  accessibilityViewIsModal
+                  style={{
+                    width: '100%',
+                    maxWidth: 520,
+                    padding: 22,
+                    paddingBottom: bottom + 22,
+                    backgroundColor: 'white',
+                    borderTopLeftRadius: 24,
+                    borderTopRightRadius: 24,
+                    gap: 14,
+                  }}
+                >
+                  <T w={700} s={21}>
+                    Bỏ thay đổi chưa lưu?
+                  </T>
+                  <T>Thông tin và ảnh vừa chỉnh sửa sẽ không được lưu.</T>
+                  <Btn onPress={() => confirmDiscard(false)}>Tiếp tục chỉnh sửa</Btn>
+                  <Btn
+                    kind="danger"
+                    onPress={() => {
+                      memory.dirty = false
+                      confirmDiscard(false)
+                      back()
+                    }}
+                  >
+                    Bỏ thay đổi
+                  </Btn>
+                </View>
+              </View>
+            </Modal>
           )}
           {leavingPay && screen === 'pay' && (
             <View
@@ -423,7 +549,7 @@ function App() {
               pointerEvents="none"
               style={{
                 position: 'absolute',
-                top: top + 10,
+                bottom: bottom + (root ? 86 : 16),
                 left: 16,
                 right: 16,
                 borderRadius: 15,
@@ -432,7 +558,7 @@ function App() {
                 elevation: 12,
               }}
             >
-              <T color="white" center>
+              <T accessibilityLiveRegion="polite" accessibilityRole="alert" color="white" center>
                 {note || 'Mất kết nối · Dữ liệu chưa cập nhật'}
               </T>
             </View>

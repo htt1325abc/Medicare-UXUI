@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  visitOrder,
   chartSeries,
   periodFor,
   shiftDay,
@@ -13,6 +14,22 @@ import {
 
 const now = { day: '2026-12-31', clock: '09:05' }
 const visit = (hour, status = 'confirmed', day = now.day) => ({ day, hour, status, payment: 'unpaid' })
+test('live visits precede future bookings and newest history', () => {
+  const waiting = { ...visit('08:00'), queue_state: 'waiting' }
+  const active = { ...visit('08:30'), queue_state: 'in_progress' }
+  const old = visit('10:00', 'completed', '2026-12-12')
+  const recent = visit('08:45', 'completed')
+  const next = visit('09:30', 'pending')
+  const later = visit('11:00')
+  assert.deepEqual([old, later, waiting, recent, next, active].sort(visitOrder(now)), [
+    active,
+    waiting,
+    next,
+    later,
+    recent,
+    old,
+  ])
+})
 test('next appointment ignores requests, past times, cancelled visits and holds', () => {
   const later = visit('09:30'),
     tomorrow = visit('08:00', 'confirmed', '2027-01-01')

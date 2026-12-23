@@ -20,6 +20,7 @@ import * as Print from 'expo-print'
 import * as Sharing from 'expo-sharing'
 import {
   useApp,
+  useValidation,
   T,
   Page,
   Empty,
@@ -153,7 +154,7 @@ function TableBrowser() {
   )
 }
 export function Office() {
-  const { screen: s, data: d, p, go, back, run, toast } = useApp()
+  const { screen: s, data: d, p, go, back, run, toast, memory } = useApp()
   const doc = byId(d.doctors, p.id)
   const [portrait, setPortrait] = useState<PortraitDraft>(undefined)
   const [picking, setPicking] = useState(false)
@@ -176,6 +177,22 @@ export function Office() {
   const slots = d.slots.filter((x) => x.doctor === p.id && x.day === day)
   const bills = d.appointments.filter((x) => !['held', 'expired'].includes(x.status))
   const allowed = d.me.info.level !== 'Lễ tân'
+  const { field, valid } = useValidation({
+    name: !name.trim() && 'Nhập họ và tên bác sĩ.',
+    email: !doc && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) && 'Nhập địa chỉ email hợp lệ.',
+    pass: !doc && pass.trim().length < 8 && 'Mật khẩu cần ít nhất 8 ký tự.',
+    years: !/^\d+$/.test(years) && 'Nhập số năm bằng số nguyên từ 0.',
+    fee: !/^\d+$/.test(fee) && 'Nhập số tiền bằng chữ số, ví dụ 200000.',
+  })
+  const form = JSON.stringify([name, sp, email, phone, pass, fee, years, bio, visible])
+  const initial = React.useRef(form)
+  useEffect(() => {
+    if (s !== 'editDoctor') return
+    memory.dirty = portrait !== undefined || initial.current !== form
+    return () => {
+      memory.dirty = false
+    }
+  }, [form, portrait, s, memory])
   if (s === 'database') return <TableBrowser />
   if (s === 'editDoctor')
     return (
@@ -185,6 +202,7 @@ export function Office() {
           <Btn
             disabled={picking}
             onPress={async () => {
+              if (!valid()) return
               const r = await run(
                 'doctor',
                 {
@@ -202,7 +220,10 @@ export function Office() {
                 },
                 'Đã lưu bác sĩ',
               )
-              if (r) doc ? back() : go('schedule', { id: r.id }, true)
+              if (r) {
+                memory.dirty = false
+                doc ? back() : go('schedule', { id: r.id }, true)
+              }
             }}
           >
             Lưu bác sĩ
@@ -218,18 +239,32 @@ export function Office() {
           onPicking={setPicking}
         />
         <Card>
-          <Field label="Họ và tên" value={name} onChange={N} />
+          <Field required {...field('name')} label="Họ và tên" value={name} onChange={N} />
           <T w={600}>Chuyên khoa</T>
           <Chips options={d.specialties} value={sp} set={S} />
           {!doc && (
             <>
               <Field label="Số điện thoại" value={phone} onChange={P} />
-              <Field label="Email đăng nhập" value={email} onChange={E} />
-              <Field label="Mật khẩu ban đầu" value={pass} onChange={PW} secret />
+              <Field required {...field('email')} label="Email đăng nhập" value={email} onChange={E} />
+              <Field required {...field('pass')} label="Mật khẩu ban đầu" value={pass} onChange={PW} secret />
             </>
           )}
-          <Field label="Kinh nghiệm (năm)" value={years} onChange={Y} keyboardType="number-pad" />
-          <Field label="Phí khám (đ)" value={fee} onChange={F} keyboardType="number-pad" />
+          <Field
+            required
+            {...field('years')}
+            label="Kinh nghiệm (năm)"
+            value={years}
+            onChange={Y}
+            keyboardType="number-pad"
+          />
+          <Field
+            required
+            {...field('fee')}
+            label="Phí khám (đ)"
+            value={fee}
+            onChange={F}
+            keyboardType="number-pad"
+          />
           <Field label="Giới thiệu" value={bio} onChange={B} multi />
           <View style={row}>
             <T style={flex}>Hiển thị trên app</T>

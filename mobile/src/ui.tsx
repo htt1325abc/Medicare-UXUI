@@ -16,6 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useQuery } from '@tanstack/react-query'
 import { LinearGradient } from 'expo-linear-gradient'
 import {
+  SlidersHorizontal,
   ChevronLeft,
   ChevronRight,
   Bell,
@@ -301,6 +302,25 @@ export function Section({ children, action, onPress }: any) {
     </View>
   )
 }
+export function useValidation(errors: Record<string, string | false>) {
+  const [submitted, submit] = useState(false)
+  const refs = React.useRef<Record<string, TextInput | null>>({})
+  function field(key: string) {
+    return {
+      error: submitted && errors[key],
+      inputRef: (node: TextInput | null) => {
+        refs.current[key] = node
+      },
+    }
+  }
+  function valid() {
+    submit(true)
+    const first = Object.keys(errors).find((k) => errors[k])
+    if (first) refs.current[first]?.focus()
+    return !first
+  }
+  return { field, valid }
+}
 export function Field({
   label,
   value,
@@ -314,19 +334,27 @@ export function Field({
   autoFocus,
   editable = true,
   maxLength,
+  error,
+  inputRef,
+  required,
 }: any) {
   const [hide, set] = useState(!!secret),
     [focus, F] = useState(false)
   return (
     <View style={{ gap: 7 }}>
-      {label && <T w={600}>{label}</T>}
+      {label && (
+        <T w={600}>
+          {label}
+          {required && <T color={c.red}> *</T>}
+        </T>
+      )}
       <View
         style={[
           row,
           {
             backgroundColor: editable ? 'white' : c.bg,
             borderWidth: 1.3,
-            borderColor: focus ? c.aqua : c.line,
+            borderColor: error ? c.red : focus ? c.blue : c.line,
             borderRadius: 15,
             paddingHorizontal: 14,
           },
@@ -334,6 +362,8 @@ export function Field({
       >
         {I && <I size={19} color={c.blue} />}
         <TextInput
+          ref={inputRef}
+          accessibilityHint={error || undefined}
           maxLength={maxLength}
           editable={editable}
           accessibilityLabel={label || placeholder}
@@ -370,6 +400,11 @@ export function Field({
           />
         )}
       </View>
+      {!!error && (
+        <T accessibilityRole="alert" color={c.red} s={13}>
+          {error}
+        </T>
+      )}
     </View>
   )
 }
@@ -451,19 +486,70 @@ export function Chip({ on, children, onPress, disabled, style }: any) {
   )
 }
 export function Chips({ options, value, set }: any) {
-  return (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      contentContainerStyle={{ gap: 7 }}
-      style={{ flexGrow: 0 }}
+  const [expanded, expand] = useState(false)
+  const [width, measure] = useState(0)
+  const [content, size] = useState(0)
+  const overflow = content > width + 1 || expanded
+  const strip = React.useRef<ScrollView>(null)
+  const choices = options.map((opt: any) => (
+    <View
+      key={opt.id ?? opt}
+      onLayout={(e) => {
+        if (value === (opt.id ?? opt) && !expanded)
+          strip.current?.scrollTo({ x: Math.max(0, e.nativeEvent.layout.x - 8), animated: false })
+      }}
     >
-      {options.map((opt: any, i: number) => (
-        <Chip key={i} on={value === (opt.id ?? opt)} onPress={() => set(opt.id ?? opt)}>
-          {opt.name ?? opt}
-        </Chip>
-      ))}
-    </ScrollView>
+      <Chip
+        on={value === (opt.id ?? opt)}
+        onPress={() => {
+          set(opt.id ?? opt)
+          expand(false)
+        }}
+      >
+        {opt.name ?? opt}
+      </Chip>
+    </View>
+  ))
+  return (
+    <View
+      style={[row, { gap: 6, alignItems: 'flex-start' }]}
+      onLayout={(e) => measure(e.nativeEvent.layout.width)}
+    >
+      {expanded ? (
+        <View style={[flex, row, { flexWrap: 'wrap', gap: 7 }]}>{choices}</View>
+      ) : (
+        <ScrollView
+          ref={strip}
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={{ flexShrink: 1 }}
+          onContentSizeChange={(w) => size(w)}
+          contentContainerStyle={{ gap: 7 }}
+        >
+          {choices}
+        </ScrollView>
+      )}
+      {overflow && (
+        <Hit
+          label={expanded ? 'Thu gọn bộ lọc' : 'Bộ lọc'}
+          accessibilityState={{ expanded }}
+          style={{
+            minHeight: 48,
+            minWidth: 54,
+            alignItems: 'center',
+            justifyContent: 'center',
+            borderRadius: 14,
+            backgroundColor: c.light,
+          }}
+          onPress={() => expand(!expanded)}
+        >
+          <SlidersHorizontal size={16} color={c.blue} />
+          <T s={12} color={c.blue} w={600}>
+            {expanded ? 'Thu gọn' : 'Bộ lọc'}
+          </T>
+        </Hit>
+      )}
+    </View>
   )
 }
 export function Menu({ title, sub, icon: I = ChevronRight, onPress, end, danger }: any) {
@@ -792,7 +878,11 @@ export function Visit({ a, actions = true }: any) {
           <Tag value={a.affected ? 'affected' : (a.status === 'confirmed' && a.queue_state) || a.status} />
         </View>
         <View style={row}>
-          <Avatar photo={patient ? d?.photo : null} name={patient ? a.doctor_name : a.patient_name} size={43} />
+          <Avatar
+            photo={patient ? d?.photo : null}
+            name={patient ? a.doctor_name : a.patient_name}
+            size={43}
+          />
           <View style={flex}>
             <T w={700}>{patient ? 'BS. ' + a.doctor_name : a.patient_name}</T>
             {patient && a.family_id && (

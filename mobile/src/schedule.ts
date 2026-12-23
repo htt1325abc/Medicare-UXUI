@@ -11,6 +11,19 @@ export const upcoming = (a: Item, t: Time) =>
   a.queue_state !== 'no_show' &&
   ['confirmed', 'pending', 'held'].includes(a.status) &&
   atOrAfter(a, t)
+// Keep the live queue ahead of future appointments, then show recent history first.
+export function visitOrder(t: Time) {
+  const rank = (a: Item) =>
+    a.status === 'confirmed' &&
+    !a.affected &&
+    queueActive(a) &&
+    (a.day === t.day || ['called', 'in_progress'].includes(a.queue_state))
+      ? ticketPriority(a)
+      : upcoming(a, t)
+        ? 10
+        : 20
+  return (a: Item, b: Item) => rank(a) - rank(b) || byTime(a, b) * (rank(a) === 20 ? -1 : 1)
+}
 export const nextVisit = (items: Item[], t: Time) =>
   items.filter((a) => a.status === 'confirmed' && upcoming(a, t)).sort(byTime)[0]
 export const collectible = (a: Item) =>

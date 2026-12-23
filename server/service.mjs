@@ -38,7 +38,8 @@ const allowPatient = async (u, id) =>
     u.id,
   ))
 async function issue(u) {
-  const token = randomBytes(32).toString('hex')
+  // Old shared staff sessions were issued without a password. Keep patient sessions valid.
+  const token = (team && u.role !== 'patient' ? 'staff.' : '') + randomBytes(32).toString('hex')
   await rows('insert into sessions(token,owner) values($1,$2)', hash(token), u.id)
   return { token, role: u.role }
 }
@@ -50,7 +51,11 @@ export async function identify(token) {
       ' from accounts where active and id=(select owner from sessions where token=$1 and expires>now())',
     hash(token),
   )
-  check(u, 'Phiên đăng nhập đã hết. Hãy đăng nhập lại.', 401)
+  check(
+    u && (!team || u.role === 'patient' || token.startsWith('staff.')),
+    'Phiên đăng nhập đã hết. Hãy đăng nhập lại.',
+    401,
+  )
   return u
 }
 const price = (u) => u.role !== 'admin' || level(u) !== 'Lễ tân'
@@ -237,7 +242,7 @@ export async function service(op, b = {}, token = '') {
     if (['teamLogin', 'login', 'register'].includes(op))
       check(invited(b.invite), 'Mã mời nhóm chưa đúng.', 403)
     if (op === 'teamLogin') {
-      check(['admin', 'doctor', 'patient'].includes(b.role))
+      check(b.role === 'patient', 'Nhân viên cần đăng nhập bằng tài khoản riêng.', 403)
       const u = await one(
         'select id,role from accounts where email=$1 and role=$2 and active',
         b.role + '@medicare.test',
@@ -692,6 +697,7 @@ export async function service(op, b = {}, token = '') {
       'Kiểm tra phí và số năm kinh nghiệm.',
       400,
     )
+    if (!id) check(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email(b.email)), 'Email đăng nhập chưa đúng.', 400)
     if (id) {
       const updated = await one(
         "update accounts set name=$1 where id=$2 and role='doctor' returning id",

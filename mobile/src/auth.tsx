@@ -31,6 +31,7 @@ import {
   c,
   flex,
   useApp,
+  useValidation,
 } from './ui'
 const team = process.env.EXPO_PUBLIC_TEAM_DEMO === '1'
 export function Auth({ enter }: any) {
@@ -45,8 +46,28 @@ export function Auth({ enter }: any) {
       toast('Trình duyệt chưa cho phép sao chép. Hãy kiểm tra quyền clipboard.')
     }
   }
+  const [email, E] = useState(p.email || ''),
+    [pass, P] = useState(''),
+    [name, N] = useState(''),
+    [phone, F] = useState(''),
+    [code, C] = useState(''),
+    [again, A] = useState('')
+  const signup = s === 'register'
+  const { field, valid } = useValidation({
+    name: signup && !name.trim() && 'Nhập họ và tên của bạn.',
+    invite: team && !invite.trim() && 'Nhập mã mời hoặc mở liên kết của nhóm.',
+    email:
+      (signup
+        ? !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
+        : s === 'login' && !showDemo && !email.trim()) && 'Kiểm tra lại tài khoản đăng nhập.',
+    pass:
+      (s === 'login' ? !showDemo && !pass.trim() : pass.trim().length < 8) &&
+      (s === 'login' ? 'Nhập mật khẩu.' : 'Mật khẩu cần ít nhất 8 ký tự.'),
+    again: s !== 'login' && pass !== again && 'Mật khẩu không khớp.',
+  })
   const inviteField = team && (
     <Field
+      {...field('invite')}
       label="Mã mời nhóm"
       icon={ShieldCheck}
       value={invite}
@@ -57,16 +78,10 @@ export function Auth({ enter }: any) {
   )
   async function tryRole(role: string) {
     if (!team) return login(role + '@medicare.test', 'Medicare2026!')
-    if (!invite.trim()) return toast('Nhập mã mời trước khi chọn vai trò.')
+    if (!valid()) return
     const res = await run('teamLogin', { role, invite: invite.trim() })
     if (res) enter(res.token)
   }
-  const [email, E] = useState(p.email || ''),
-    [pass, P] = useState(''),
-    [name, N] = useState(''),
-    [phone, F] = useState(''),
-    [code, C] = useState(''),
-    [again, A] = useState('')
   if (['start', 'intro1', 'intro2', 'intro3'].includes(s)) {
     const index = ['start', 'intro1', 'intro2', 'intro3'].indexOf(s)
     const steps = [
@@ -149,15 +164,45 @@ export function Auth({ enter }: any) {
       >
         {team && (
           <Card>
-            <T s={18} w={700}>
-              Trải nghiệm cùng nhóm
-            </T>
-            <Muted>Dùng dữ liệu giả lập. Mỗi tab có thể chọn một vai trò riêng.</Muted>
+            <View style={[row, { backgroundColor: c.bg, borderRadius: 16, padding: 4, gap: 3 }]}>
+              {['Bệnh nhân mẫu', 'Tài khoản riêng'].map((title, i) => {
+                const on = showDemo === (i === 0)
+                return (
+                  <Hit
+                    key={title}
+                    onPress={() => toggleDemo(i === 0)}
+                    accessibilityState={{ selected: on }}
+                    style={[
+                      flex,
+                      {
+                        minHeight: 46,
+                        justifyContent: 'center',
+                        borderRadius: 13,
+                        backgroundColor: on ? c.navy : 'transparent',
+                      },
+                    ]}
+                  >
+                    <T w={600} center s={14} color={on ? 'white' : c.muted}>
+                      {title}
+                    </T>
+                  </Hit>
+                )
+              })}
+            </View>
+            <Muted>
+              {showDemo
+                ? 'Dùng chung hồ sơ mẫu của nhóm. Chỉ nhập dữ liệu giả lập.'
+                : 'Bác sĩ, quản trị và bệnh nhân đã đăng ký dùng tài khoản riêng cùng mã mời nhóm.'}
+            </Muted>
             {inviteField}
+            {showDemo && (
+              <Btn icon={UserRound} onPress={() => tryRole('patient')}>
+                Trải nghiệm bệnh nhân
+              </Btn>
+            )}
             {Platform.OS === 'web' && invite.trim().length >= 20 && (
               <>
                 <Link onPress={copyInvite}>Sao chép link mời nhóm</Link>
-                <Muted>Người có link dùng được cả quyền Quản trị.</Muted>
               </>
             )}
           </Card>
@@ -166,6 +211,7 @@ export function Auth({ enter }: any) {
           <>
             <Card>
               <Field
+                {...field('email')}
                 label="Số điện thoại hoặc email"
                 icon={Mail}
                 value={email}
@@ -174,6 +220,7 @@ export function Auth({ enter }: any) {
                 placeholder="Nhập tài khoản"
               />
               <Field
+                {...field('pass')}
                 label="Mật khẩu"
                 icon={LockKeyhole}
                 value={pass}
@@ -186,7 +233,7 @@ export function Auth({ enter }: any) {
                   <Link onPress={() => go('forgot', { email })}>Quên mật khẩu?</Link>
                 </View>
               )}
-              <Btn onPress={() => login()}>Đăng nhập</Btn>
+              <Btn onPress={() => valid() && login()}>Đăng nhập</Btn>
             </Card>
             <View style={[row, { justifyContent: 'center' }]}>
               <Muted>Chưa có tài khoản?</Muted>
@@ -194,14 +241,12 @@ export function Auth({ enter }: any) {
             </View>
           </>
         )}
-        <Btn kind="light" onPress={() => toggleDemo(!showDemo)}>
-          {showDemo
-            ? team
-              ? 'Đăng nhập bằng tài khoản riêng'
-              : 'Ẩn tài khoản thử'
-            : 'Dùng thử theo vai trò'}
-        </Btn>
-        {showDemo && (
+        {!team && (
+          <Btn kind="light" onPress={() => toggleDemo(!showDemo)}>
+            {showDemo ? 'Ẩn tài khoản thử' : 'Dùng thử theo vai trò'}
+          </Btn>
+        )}
+        {!team && showDemo && (
           <>
             <Muted center>Tài khoản trải nghiệm · Dữ liệu giả lập</Muted>
             <View style={[row, { gap: 8 }]}>
@@ -278,12 +323,13 @@ export function Auth({ enter }: any) {
         </T>
         {reg && (
           <>
-            <Field label="Họ và tên" value={name} onChange={N} />
+            <Field {...field('name')} label="Họ và tên" value={name} onChange={N} />
             <Field label="Số điện thoại" value={phone} onChange={F} keyboardType="phone-pad" />
           </>
         )}
         {(reg || s === 'forgot') && (
           <Field
+            {...field('email')}
             label={reg ? 'Email' : 'Email hoặc số điện thoại'}
             value={email}
             onChange={E}
@@ -293,8 +339,15 @@ export function Auth({ enter }: any) {
         {reg && inviteField}
         {(s === 'reset' || reg) && (
           <>
-            <Field label="Mật khẩu" value={pass} onChange={P} placeholder="Từ 8 ký tự" secret />
-            <Field label="Nhập lại mật khẩu" value={again} onChange={A} secret />
+            <Field
+              {...field('pass')}
+              label="Mật khẩu"
+              value={pass}
+              onChange={P}
+              placeholder="Từ 8 ký tự"
+              secret
+            />
+            <Field {...field('again')} label="Nhập lại mật khẩu" value={again} onChange={A} secret />
           </>
         )}
         {s === 'otp' && (
@@ -311,7 +364,7 @@ export function Auth({ enter }: any) {
             if (s === 'forgot') return otp()
             if (s === 'otp')
               return code === p.code ? go('reset', { email, code }) : toast('Mã không chính xác.')
-            if (pass !== again) return toast('Mật khẩu không khớp.')
+            if (!valid()) return
             if (reg) {
               const r = await run('register', { email, password: pass, name, phone, invite: invite.trim() })
               if (r) go('welcome', r)

@@ -444,7 +444,7 @@ export function Week({
 }) {
   const start = later(day, -((new Date(day).getUTCDay() + 6) % 7))
   const { width, fontScale } = useWindowDimensions()
-  const wide = fontScale > 1.1 || width < 378
+  const wide = fontScale > 1.2 || width < 320
   const dates = Array.from({ length: 7 }, (_, i) => later(start, i))
   const content = dates.map((x) => {
     const on = day === x,
@@ -504,6 +504,7 @@ export function Week({
           onPress={() => set(later(start, 7))}
         />
       </View>
+      {wide && <Muted s={13}>Vuốt ngang để xem đủ 7 ngày</Muted>}
       {wide ? (
         <ScrollView
           key={start}

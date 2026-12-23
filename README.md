@@ -51,7 +51,7 @@ Mật khẩu khởi tạo cho dữ liệu mẫu là `Medicare2026!`. Ba nút tr�
 
 Đăng nhập bằng Super admin hoặc Quản lý. Vào **Bác sĩ → Thêm → Chọn ảnh**, hoặc mở hồ sơ bác sĩ và chọn **Chỉnh sửa → Đổi ảnh**. Dùng **Gỡ ảnh** để chuyển sang chữ viết tắt của tên. **Hoàn tác** trả về ảnh đang lưu. Chọn **Lưu bác sĩ** để áp dụng cho các phiên đang mở.
 
-Ảnh JPG, PNG và WebP tối đa 5 MB và 32 megapixel. Chọn ảnh có khuôn mặt ở giữa vì app cắt vuông theo tâm. Máy chủ chỉ giữ bản JPEG 360 × 360 px trong bảng `doctor_photos` của PostgreSQL. Bản thử nhóm cho phép người có mã mời vào vai trò quản trị nên chỉ dùng ảnh minh họa.
+Ảnh JPG, PNG và WebP tối đa 5 MB và 32 megapixel. Chọn ảnh có khuôn mặt ở giữa vì app cắt vuông theo tâm. Máy chủ chỉ giữ bản JPEG 360 × 360 px trong bảng `doctor_photos` của PostgreSQL. Chỉ dùng ảnh minh họa trong bản thử nhóm. Nhân viên cần mã mời và mật khẩu riêng để đăng nhập.
 
 ## Thử trong vài phút
 

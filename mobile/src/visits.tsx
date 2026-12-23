@@ -1,7 +1,8 @@
 import { QueueTicket } from './queue'
 import { periods, periodFor } from './schedule'
 import { Week } from './home'
-import { canComplete, upcoming } from './schedule'
+import { Platform } from 'react-native'
+import { canComplete, upcoming, visitOrder } from './schedule'
 import React, { useState, useEffect } from 'react'
 import { View, ScrollView } from 'react-native'
 import {
@@ -158,7 +159,7 @@ export function Visits() {
       'day',
       p.day || (['review', 'book'].includes(s) ? free[0]?.day : d.day) || d.day,
     ),
-    [slot, S] = useState(p.slot || 0),
+    [slot, S] = useScreenValue('slot', p.slot || 0),
     [sym, Y] = useState(p.sym || ''),
     [filter, F] = useScreenValue('filter', p.filter || 'all'),
     [calendar, C] = useScreenValue('calendar', !!(p.day || p.calendar)),
@@ -170,6 +171,12 @@ export function Visits() {
   const selection = byId(free, slot)
   const [period, expand] = useState(() => periodFor((selection || free.find((x) => x.day === day))?.hour))
   const [family, setFamily] = useState<number>(p.family || 0)
+  // Never persist symptoms, family details or payment state. Recheck the slot on reload.
+  useEffect(() => {
+    if (Platform.OS !== 'web' || s !== 'book') return
+    if (!patient || !doc || p.move || p.followId || family) sessionStorage.removeItem('booking')
+    else sessionStorage.setItem('booking', JSON.stringify({ id: doc.id, day, slot }))
+  }, [s, patient, doc?.id, day, slot, family, p.move, p.followId])
   const members = d.personal.filter((x) => x.kind === 'family')
   const member = byId(members, family)
   const missingMember = !!family && !member
@@ -237,7 +244,12 @@ export function Visits() {
           {[
             [doc.years + ' năm', 'Kinh nghiệm'],
             [doc.rating + ' ★', 'Đánh giá'],
-            [free.length, 'Giờ trống'],
+            [
+              free[0]?.hour || '—',
+              free.length
+                ? 'Sớm nhất ' + (free[0].day === d.day ? 'hôm nay' : date(free[0].day).slice(0, 5))
+                : 'Đã kín lịch',
+            ],
           ].map(([v, k]) => (
             <View key={k} style={flex}>
               <T s={17} center w={700} color={c.blue}>
@@ -341,6 +353,14 @@ export function Visits() {
         }
       >
         {!p.move && <Steps step={1} />}
+        {p.restored && (
+          <Muted>
+            {p.lost && !slot
+              ? 'Khung giờ cũ không còn trống. Chọn giờ khác.'
+              : 'Đã khôi phục lịch đang chọn.'}{' '}
+            Vui lòng kiểm tra người khám và nhập lại ghi chú nếu có.
+          </Muted>
+        )}
         <View style={row}>
           <Avatar name={doc.name} photo={doc.photo} size={50} />
           <View style={flex}>
@@ -393,7 +413,7 @@ export function Visits() {
                 <T w={600} s={16} style={flex}>
                   {label}
                 </T>
-                <Muted>{available} giờ trống</Muted>
+                <Muted>{available} khung giờ trống</Muted>
                 {period === i ? (
                   <ChevronUp size={18} color={c.blue} />
                 ) : (
@@ -664,7 +684,7 @@ export function Visits() {
           (filter === 'upcoming' && upcoming(x, d)) ||
           (filter === 'active' && ['confirmed', 'pending', 'completed'].includes(x.status))),
     )
-    list.sort((a, b) => (a.day + a.hour).localeCompare(b.day + b.hour) * (filter === 'completed' ? -1 : 1))
+    list.sort(visitOrder(d))
     return (
       <Page
         root

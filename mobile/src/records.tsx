@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react'
-import { View } from 'react-native'
+import { View, TextInput } from 'react-native'
 import { FileCheck2, Pill as Drug, Sparkles, Trash2 } from 'lucide-react-native'
 import {
   useApp,
@@ -95,6 +95,8 @@ export function Exam() {
   const [saving, B] = useState(false),
     [error, E] = useState(''),
     [conflict, C] = useState<Row>()
+  const diagnosis = useRef<TextInput>(null)
+  const notes = useRef<TextInput>(null)
   const [editing, G] = useState(!!(form.drug || form.dose))
   const [summary, U] = useState<Row>(),
     [short, R] = useState<Row>()
@@ -161,6 +163,8 @@ export function Exam() {
             : saved.updated
               ? 'Đã lưu nháp lúc ' + time(saved.updated)
               : 'Tự lưu sau khi nhập'
+  const missing = Number(!form.diagnosis.trim()) + Number(!form.notes.trim())
+  const unfinished = !!(form.drug || form.dose)
   const canSign =
     form.notes.length <= 2000 &&
     !problem &&
@@ -172,13 +176,30 @@ export function Exam() {
     !form.dose
   const footer = (
     <View style={{ gap: 8 }}>
-      <T center color={problem ? c.red : c.teal} s={13} w={600}>
+      <T accessibilityLiveRegion="polite" center color={problem ? c.red : c.teal} s={13} w={600}>
         {status}
       </T>
+      {editing && unfinished && <Muted center>Thêm dòng thuốc vào đơn hoặc xóa dòng đang nhập để lưu.</Muted>}
+      {!editing && !problem && missing > 0 && (
+        <T center w={600} s={14}>
+          Còn {missing} mục bắt buộc trước khi ký
+        </T>
+      )}
+      {!editing && canSign && (
+        <T center w={600} s={14}>
+          {a.patient_name} · MC-{a.id}
+        </T>
+      )}
       {editing ? (
         <Btn disabled={!!(form.drug || form.dose)} onPress={() => G(false)}>
           Lưu đơn thuốc
         </Btn>
+      ) : !problem && missing > 0 ? (
+        <Btn onPress={() => (!form.diagnosis.trim() ? diagnosis : notes).current?.focus()}>
+          {!form.diagnosis.trim() ? 'Nhập chẩn đoán' : 'Nhập kết luận và hướng dẫn'}
+        </Btn>
+      ) : !problem && unfinished ? (
+        <Btn onPress={() => G(true)}>Hoàn thiện dòng thuốc đang nhập</Btn>
       ) : (
         <Btn
           disabled={!canSign}
@@ -304,12 +325,16 @@ export function Exam() {
       </Card>
       <Field
         maxLength={240}
+        required
+        inputRef={diagnosis}
         label="Chẩn đoán"
         value={form.diagnosis}
         onChange={(diagnosis: string) => patch({ diagnosis })}
       />
       <Field
         maxLength={2000}
+        required
+        inputRef={notes}
         label="Kết luận và hướng dẫn"
         value={form.notes}
         onChange={(notes: string) => {

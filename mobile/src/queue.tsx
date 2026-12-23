@@ -309,7 +309,7 @@ export function Queue() {
   const admin = d.me.role === 'admin'
   const [room, selectRoom] = useScreenValue('room', 0)
   const [search, setSearch] = useScreenValue('search', p.id ? 'MC-' + p.id : '')
-  const [group, select] = useScreenValue('group', 'Tất cả')
+  const [group, select] = useScreenValue('group', admin || p.id ? 'Tất cả' : 'Đã đến')
   const today = d.appointments.filter(
     (a) =>
       !a.affected &&
@@ -416,9 +416,16 @@ export function Queue() {
           select('Tất cả')
         }}
       >
-        {list.length} lịch khám
+        {list.length} {group === 'Đã đến' ? 'lượt đã đến' : 'lịch khám'}
       </Section>
-      {!list.length && <Empty>Chưa có lịch phù hợp trong ngày.</Empty>}
+      {!list.length &&
+        (group === 'Đã đến' && !search ? (
+          <Empty action="Xem tất cả lịch hôm nay" onPress={() => select('Tất cả')}>
+            Chưa có bệnh nhân nào đang chờ hoặc đang khám.
+          </Empty>
+        ) : (
+          <Empty>Chưa có lịch phù hợp trong ngày.</Empty>
+        ))}
       {list.map((a) => (
         <StaffVisit
           key={a.id + '-' + state(a)}
@@ -429,7 +436,8 @@ export function Queue() {
       {d.localSamples && (
         <Card>
           <Muted>
-            Dữ liệu thử · Dùng tài khoản bệnh nhân mẫu và BS. Nguyễn Văn Minh. Lịch sẽ được lưu vào DB cục bộ.
+            Dữ liệu thử · Dùng tài khoản bệnh nhân mẫu và BS. Nguyễn Văn Minh. Lịch được lưu vào{' '}
+            {d.team ? 'dữ liệu chung của nhóm' : 'cơ sở dữ liệu cục bộ'}.
           </Muted>
           <Btn
             kind="light"

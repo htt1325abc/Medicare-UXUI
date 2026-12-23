@@ -1,4 +1,17 @@
-# Kiểm thử MediCare+ V3.3 · 22/12/2026
+# Kiểm thử MediCare+ V4.0 · 23/12/2026
+
+Chạy Node 24, `npm run check --prefix mobile`, `npm test --prefix mobile`, `npm test --prefix server` và `npm run test:restart --prefix server`. Xuất bản web cục bộ bằng `npm run export --prefix mobile` trước khi chạy các kịch bản Chrome. Mỗi kịch bản dùng PGlite tạm riêng.
+
+| Lệnh | Phạm vi |
+| --- | --- |
+| `npm run test:web --prefix server` | Ba vai trò qua tiếp nhận, khám, điều hướng tới trường bắt buộc, tự lưu, ký và tái khám |
+| `npm run test:web --prefix server -- --portraits` | Chọn ảnh, quay lại khi chưa lưu, giữ bản sửa, lưu và đồng bộ ba phiên |
+| `npm run test:web --prefix server -- --v4` | Đổi ngày, duyệt theo ngày và toàn bộ, sửa nhanh, hủy thay đổi, lỗi tại trường, đăng ký, khôi phục giờ và kiểm tra giờ không còn khả dụng |
+| `npm run test:web --prefix server -- --large` | Mô phỏng chữ lớn 125% ở 360, 390, 430 px trên 3 trang chủ, kiểm tra tràn ngang toàn trang |
+
+Đặt `SCREENSHOTS` thành đường dẫn thư mục tuyệt đối để lưu ảnh từng bước. Kết quả tự động không thay thế thử nghiệm với người dùng hay kiểm thử trên máy Android và iOS thật. Xem [kiểm tra bản nhóm](docs/TEAM.md) để thử đăng nhập và phân quyền sau deploy.
+
+## Kiểm thử MediCare+ V3.3 · 22/12/2026
 
 Đã kiểm tra bằng Node.js 24, PGlite, Chrome và máy ảo Android. Dùng dữ liệu giả. [Cách mở app và thử ba phiên](README.md#thử-trong-vài-phút).
 

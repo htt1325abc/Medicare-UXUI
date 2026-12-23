@@ -16,6 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useQuery } from '@tanstack/react-query'
 import { LinearGradient } from 'expo-linear-gradient'
 import {
+  PencilLine,
   SlidersHorizontal,
   ChevronLeft,
   ChevronRight,
@@ -353,7 +354,7 @@ export function Field({
           row,
           {
             backgroundColor: editable ? 'white' : c.bg,
-            borderWidth: 1.3,
+            borderWidth: 2,
             borderColor: error ? c.red : focus ? c.blue : c.line,
             borderRadius: 15,
             paddingHorizontal: 14,
@@ -386,6 +387,8 @@ export function Field({
             fontSize: 15,
             textAlignVertical: multi ? 'top' : 'center',
             paddingVertical: 12,
+            outlineStyle: 'solid',
+            outlineColor: 'transparent',
             outlineWidth: 0,
           }}
         />
@@ -824,42 +827,64 @@ export function Page({ children, title, root = false, hero, action, footer, plai
     </KeyboardAvoidingView>
   )
 }
-export function DoctorCard({ d, onPress }: any) {
+export function DoctorCard({ d, onPress, edit }: any) {
   const { data, go } = useApp()
   const first = data.slots.find(
-    (s) => s.doctor === d.id && !s.taken && s.enabled && (s.day > data.day || s.hour > data.clock),
+    (s) => s.doctor === d.id && !s.taken && s.enabled && s.day + s.hour > data.day + data.clock,
   )
   return (
-    <Card onPress={onPress || (() => go('doctor', { id: d.id }))} style={[row, { padding: 13, gap: 13 }]}>
-      <Avatar name={d.name} photo={d.photo} square size={76} />
-      <View style={[flex, { gap: 4 }]}>
-        <T w={700} s={15}>
-          BS. {d.name}
-        </T>
-        <Muted s={13}>
-          {d.specialty_name} · {d.years} năm kinh nghiệm
-        </Muted>
-        <T w={600} color={c.ink}>
-          {cash(d.fee)} · BV Đà Nẵng
-        </T>
-        <View style={[row, { gap: 5, flexWrap: 'wrap' }]}>
-          <Star color="#F69D14" fill="#F69D14" size={14} />
-          <T w={700} s={12}>
-            {d.rating}
+    <Card style={[row, { padding: 12, gap: 6 }]}>
+      <Hit onPress={onPress || (() => go('doctor', { id: d.id }))} style={[row, flex, { gap: 12 }]}>
+        <Avatar name={d.name} photo={d.photo} square size={edit ? 60 : 76} />
+        <View style={[flex, { gap: 4 }]}>
+          <T w={700} s={15}>
+            BS. {d.name}
           </T>
-          <Muted s={11}> · </Muted>
-          <T w={600} s={12} color={c.teal}>
-            {!d.visible
-              ? 'Đang ẩn'
-              : first
-                ? first.day === data.day
-                  ? first.hour + ' hôm nay'
-                  : first.hour + ' · ' + date(first.day).slice(0, 5)
-                : 'Đã kín lịch'}
+          <Muted s={13}>
+            {d.specialty_name} · {d.years} năm kinh nghiệm
+          </Muted>
+          <T w={600} color={c.ink}>
+            {cash(d.fee)} · BV Đà Nẵng
           </T>
+          <View style={[row, { gap: 5, flexWrap: 'wrap' }]}>
+            <Star color="#F69D14" fill="#F69D14" size={14} />
+            <T w={700} s={12}>
+              {d.rating}
+            </T>
+            <Muted s={11}> · </Muted>
+            <T w={600} s={12} color={c.teal}>
+              {!d.visible
+                ? 'Đang ẩn'
+                : first
+                  ? first.day === data.day
+                    ? first.hour + ' hôm nay'
+                    : first.hour + ' · ' + date(first.day).slice(0, 5)
+                  : 'Đã kín lịch'}
+            </T>
+          </View>
         </View>
-      </View>
-      <ChevronRight color={c.muted} size={18} />
+        {!edit && <ChevronRight color={c.muted} size={18} />}
+      </Hit>
+      {edit && (
+        <Hit
+          onPress={edit}
+          label={'Sửa bác sĩ ' + d.name}
+          style={{
+            minWidth: 48,
+            minHeight: 58,
+            justifyContent: 'center',
+            alignItems: 'center',
+            backgroundColor: c.light,
+            borderRadius: 14,
+            gap: 3,
+          }}
+        >
+          <PencilLine color={c.blue} size={18} />
+          <T s={12} w={600} color={c.blue}>
+            Sửa
+          </T>
+        </Hit>
+      )}
     </Card>
   )
 }

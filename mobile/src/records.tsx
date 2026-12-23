@@ -1,6 +1,15 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { View, TextInput } from 'react-native'
-import { FileCheck2, Pill as Drug, Sparkles, Trash2 } from 'lucide-react-native'
+import {
+  CalendarDays,
+  FlaskConical,
+  ChevronDown,
+  ChevronUp,
+  FileCheck2,
+  Pill as Drug,
+  Sparkles,
+  Trash2,
+} from 'lucide-react-native'
 import {
   useApp,
   Row,
@@ -95,6 +104,8 @@ export function Exam() {
   const [saving, B] = useState(false),
     [error, E] = useState(''),
     [conflict, C] = useState<Row>()
+  const [labOpen, showLab] = useState(!!(form.lab || form.due))
+  const [followOpen, showFollow] = useState(!!(form.starts || form.ends || form.follow))
   const diagnosis = useRef<TextInput>(null)
   const notes = useRef<TextInput>(null)
   const [editing, G] = useState(!!(form.drug || form.dose))
@@ -319,10 +330,19 @@ export function Exam() {
   return (
     <Page title="Hoàn tất khám" footer={footer}>
       {issue}
-      <Card>
-        <KV k={'MC-' + a.id} v={a.patient_name} />
-        <KV k="Lý do" v={a.symptoms} />
-      </Card>
+      <View style={{ backgroundColor: c.navy, borderRadius: 17, padding: 16, gap: 4 }}>
+        <T color="#A5F2D1" s={13} w={600}>
+          MC-{a.id} · {a.hour} · {date(a.day)}
+        </T>
+        <T color="white" w={700} s={19}>
+          {a.patient_name}
+        </T>
+        {!!a.symptoms && (
+          <T s={14} color="#D0F6F1">
+            {a.symptoms}
+          </T>
+        )}
+      </View>
       <Field
         maxLength={240}
         required
@@ -382,43 +402,69 @@ export function Exam() {
           </Link>
         </Card>
       )}
+      <Section>Tùy chọn</Section>
       <Card>
         <Menu title="Đơn thuốc" sub={form.drugs.length + ' loại thuốc'} icon={Drug} onPress={() => G(true)} />
-      </Card>
-      <Card>
-        <Field
-          maxLength={2000}
-          label="Kết quả xét nghiệm (nếu có)"
-          value={form.lab}
-          onChange={(lab: string) => patch({ lab })}
-          multi
+        <View style={{ height: 1, backgroundColor: c.line }} />
+        <Menu
+          title="Xét nghiệm"
+          icon={FlaskConical}
+          onPress={() => showLab(!labOpen)}
+          sub={
+            form.due ? 'Hẹn trả · ' + form.due : form.lab ? 'Đã nhập kết quả' : 'Thêm kết quả hoặc hẹn trả'
+          }
+          end={labOpen ? <ChevronUp color={c.blue} size={19} /> : <ChevronDown color={c.blue} size={19} />}
         />
-        <Field
-          label="Hẹn trả kết quả bổ sung"
-          value={form.due}
-          onChange={(due: string) => patch({ due })}
-          placeholder="YYYY-MM-DD · tùy chọn"
+        {labOpen && (
+          <>
+            <Field
+              maxLength={2000}
+              label="Kết quả xét nghiệm (nếu có)"
+              value={form.lab}
+              onChange={(lab: string) => patch({ lab })}
+              multi
+            />
+            <Field
+              label="Hẹn trả kết quả bổ sung"
+              value={form.due}
+              onChange={(due: string) => patch({ due })}
+              placeholder="YYYY-MM-DD · tùy chọn"
+            />
+            <Link onPress={() => patch({ due: form.due ? '' : later(d.day, 1) })}>
+              {form.due ? 'Xóa hẹn trả' : 'Hẹn trả ngày mai'}
+            </Link>
+          </>
+        )}
+        <View style={{ height: 1, backgroundColor: c.line }} />
+        <Menu
+          title="Hẹn tái khám"
+          icon={CalendarDays}
+          onPress={() => showFollow(!followOpen)}
+          sub={
+            form.starts
+              ? form.starts + (form.ends ? ' → ' + form.ends : '')
+              : form.follow || 'Chọn ngày và ghi chú'
+          }
+          end={followOpen ? <ChevronUp color={c.blue} size={19} /> : <ChevronDown color={c.blue} size={19} />}
         />
-        <Link onPress={() => patch({ due: form.due ? '' : later(d.day, 1) })}>
-          {form.due ? 'Xóa hẹn trả' : 'Hẹn trả ngày mai'}
-        </Link>
-      </Card>
-      <Card>
-        <Section>Hẹn tái khám · tùy chọn</Section>
-        <Dates
-          optional
-          preset={(starts, ends) => patch({ starts, ends })}
-          start={form.starts}
-          end={form.ends}
-          setStart={(starts) => F({ ...form, starts })}
-          setEnd={(ends) => F({ ...form, ends })}
-        />
-        <Field
-          maxLength={240}
-          label="Ghi chú tái khám"
-          value={form.follow}
-          onChange={(follow: string) => patch({ follow })}
-        />
+        {followOpen && (
+          <>
+            <Dates
+              optional
+              preset={(starts, ends) => patch({ starts, ends })}
+              start={form.starts}
+              end={form.ends}
+              setStart={(starts) => F({ ...form, starts })}
+              setEnd={(ends) => F({ ...form, ends })}
+            />
+            <Field
+              maxLength={240}
+              label="Ghi chú tái khám"
+              value={form.follow}
+              onChange={(follow: string) => patch({ follow })}
+            />
+          </>
+        )}
       </Card>
     </Page>
   )

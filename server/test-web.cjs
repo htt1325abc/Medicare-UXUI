@@ -47,6 +47,132 @@ const shot = async (p, name) => {
       session(360, 'Bác sĩ'),
       session(430, 'Quản trị'),
     ])
+    if (process.argv.includes('--large')) {
+      await Promise.all([see(d, 'Hàng chờ hôm nay'), see(a, 'Tổng quan'), see(p, 'Tất cả lịch hẹn')])
+      for (const [page, role] of [
+        [p, 'patient'],
+        [d, 'doctor'],
+        [a, 'admin'],
+      ]) {
+        for (const width of [360, 390, 430]) {
+          await page.setViewportSize({ width, height: 840 })
+          await page.reload()
+          await see(
+            page,
+            role === 'patient' ? 'Tất cả lịch hẹn' : role === 'doctor' ? 'Hàng chờ hôm nay' : 'Tổng quan',
+          )
+          await page.evaluate(() => {
+            const labels = [...document.querySelectorAll('div,span')].filter((el) =>
+              [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()),
+            )
+            const sizes = labels.map((el) => [
+              el,
+              parseFloat(getComputedStyle(el).fontSize),
+              parseFloat(getComputedStyle(el).lineHeight),
+            ])
+            for (const [el, size, line] of sizes) {
+              el.style.fontSize = size * 1.25 + 'px'
+              el.style.lineHeight = line * 1.25 + 'px'
+            }
+          })
+          await shot(page, role + '-large-' + width)
+          assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+        }
+      }
+      assert.deepEqual(errors, [])
+      console.log('Three home screens at 125% text size across 360, 390, 430 px passed')
+      return
+    }
+    if (process.argv.includes('--v4')) {
+      await Promise.all([see(d, 'Hàng chờ hôm nay'), see(a, 'Tổng quan'), see(p, 'Tất cả lịch hẹn')])
+      await Promise.all([shot(p, 'patient-booked'), shot(d, 'doctor-home'), shot(a, 'admin-home')])
+      const back = (page) => page.getByRole('button', { name: 'Quay lại', exact: true }).click()
+      await click(a, 'Đổi ngày')
+      await click(a, '22')
+      await shot(a, 'admin-tomorrow')
+      await click(a, 'Duyệt 1 lịch ngày 22/12')
+      await see(a, '1 lịch hẹn · 22/12/2026')
+      await shot(a, 'admin-filter')
+      await click(a, 'Bộ lọc')
+      await click(a, 'Lịch trong ngày')
+      await see(a, '2 lịch hẹn · 22/12/2026')
+      await click(a, 'Tổng quan')
+      await click(a, 'Duyệt lịch hẹn')
+      await see(a, '2 lịch hẹn')
+      await click(a, 'Bác sĩ')
+      await shot(a, 'admin-doctors')
+      await a.getByRole('button', { name: 'Sửa bác sĩ Nguyễn Văn Minh' }).click()
+      const name = a.getByLabel('Họ và tên', { exact: true })
+      await name.fill('Thay đổi thử')
+      await back(a)
+      await shot(a, 'admin-guard')
+      await click(a, 'Tiếp tục chỉnh sửa')
+      assert.equal(await name.inputValue(), 'Thay đổi thử')
+      await back(a)
+      await click(a, 'Bỏ thay đổi')
+      await see(a, 'BS. Nguyễn Văn Minh')
+      await click(a, '＋ Thêm')
+      await click(a, 'Lưu bác sĩ')
+      await see(a, 'Mật khẩu cần ít nhất 8 ký tự.')
+      await shot(a, 'admin-errors')
+      const fresh = await b.newPage({ viewport: { width: 360, height: 800 }, reducedMotion: 'reduce' })
+      pages.push(fresh)
+      fresh.setDefaultTimeout(10000)
+      await fresh.goto(base)
+      await click(fresh, 'Đăng nhập')
+      await click(fresh, 'Đăng ký')
+      for (const [label, value] of [
+        ['Họ và tên', 'Ngọc Anh'],
+        ['Email', 'new@example.test'],
+        ['Mật khẩu', 'Test1234!'],
+        ['Nhập lại mật khẩu', 'Test1234!'],
+      ])
+        await fresh.getByLabel(label, { exact: true }).fill(value)
+      await click(fresh, 'Đăng ký')
+      await click(fresh, 'Khám phá MediCare+')
+      await see(fresh, 'Đặt lịch khám')
+      await shot(fresh, 'patient-new')
+      await click(fresh, 'Đặt lịch khám')
+      await click(fresh, 'Nội khoa')
+      await click(fresh, 'BS. Nguyễn Văn Minh')
+      await click(fresh, '13:00')
+      await see(fresh, 'Xem lại lịch hẹn')
+      const note = fresh.getByLabel('Lý do khám (tùy chọn)', { exact: true })
+      await note.fill('private-test-note')
+      await click(fresh, 'Xem lại lịch hẹn')
+      await back(fresh)
+      assert.equal(await note.inputValue(), 'private-test-note')
+      assert.ok(!fresh.url().includes('private-test-note'))
+      assert.ok(!(await fresh.evaluate(() => JSON.stringify(sessionStorage).includes('private-test-note'))))
+      await fresh.reload()
+      await see(fresh, 'Xem lại lịch hẹn')
+      await see(fresh, /^13:00 · T2/)
+      assert.equal(await note.inputValue(), '')
+      await shot(fresh, 'patient-restored')
+      const stored = await fresh.evaluate(() => sessionStorage.getItem('booking'))
+      assert.deepEqual(Object.keys(JSON.parse(stored)).sort(), ['day', 'id', 'slot'])
+      await fresh.evaluate(() =>
+        sessionStorage.setItem(
+          'booking',
+          JSON.stringify({ ...JSON.parse(sessionStorage.getItem('booking')), slot: -1 }),
+        ),
+      )
+      await fresh.reload()
+      await see(fresh, /Khung giờ cũ không còn trống/)
+      await see(fresh, 'Chưa chọn giờ')
+      await click(fresh, '13:00')
+      await click(fresh, 'Xem lại lịch hẹn')
+      await click(fresh, 'Tiếp tục thanh toán')
+      await click(fresh, 'Xác nhận đặt lịch')
+      await see(fresh, 'Đã gửi yêu cầu đặt lịch')
+      await click(fresh, 'Về trang chủ')
+      await see(fresh, 'Xem yêu cầu')
+      assert.deepEqual(errors, [])
+      console.log(
+        'V4 scoped dashboard, quick edit, discard, validation, signup, booking recovery, submission passed',
+      )
+      return
+    }
     if (process.argv.includes('--portraits')) {
       await click(a, 'Bác sĩ')
       await click(a, 'BS. Nguyễn Văn Minh')
@@ -64,6 +190,9 @@ const shot = async (p, name) => {
         await see(a, 'Ảnh mới chưa được lưu.')
       }
       await choosePortrait('Đổi ảnh', 'p-094.jpg')
+      await a.getByRole('button', { name: 'Quay lại', exact: true }).click()
+      await click(a, 'Tiếp tục chỉnh sửa')
+      await see(a, 'Ảnh mới chưa được lưu.')
       await shot(a, 'portrait-preview')
       const img = (page) => page.locator('img[src^="data:image/jpeg;base64,"]').first()
       await click(p, 'Tìm bác sĩ, chuyên khoa')
@@ -132,6 +261,13 @@ const shot = async (p, name) => {
     await click(d, 'Bắt đầu khám')
     await see(p, 'Đang khám')
     await d.getByLabel('Chẩn đoán', { exact: true }).fill('Kết quả mẫu V3')
+    await click(d, 'Nhập kết luận và hướng dẫn')
+    assert.ok(
+      await d
+        .getByLabel('Kết luận và hướng dẫn', { exact: true })
+        .evaluate((el) => document.activeElement === el),
+    )
+    await shot(d, 'exam')
     await d.getByLabel('Kết luận và hướng dẫn', { exact: true }).fill('Kết thúc ca mẫu')
     await see(d, /Đã lưu nháp lúc/)
     await d.reload()
@@ -145,7 +281,9 @@ const shot = async (p, name) => {
     await shot(d, 'citations')
     await click(d, 'Thêm câu vào nháp')
     await click(d, 'Ẩn nguồn trích')
+    await click(d, 'Xét nghiệm')
     await click(d, 'Hẹn trả ngày mai')
+    await click(d, 'Hẹn tái khám')
     await click(d, 'Sau 7 ngày')
     await click(d, 'Đơn thuốc')
     await d.getByLabel('Tên thuốc', { exact: true }).fill('Mẫu A')

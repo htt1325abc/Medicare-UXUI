@@ -1,8 +1,15 @@
-# Medicare-UXUI · V3.3
+# Medicare-UXUI · V4.0
 
 **MediCare+** là app đặt lịch và quản lý buổi khám bằng React Native, Expo và TypeScript. Bệnh nhân, bác sĩ và quản trị viên đăng nhập riêng, dùng cùng cơ sở dữ liệu PostgreSQL. Giao diện tiếng Việt dựa trên ba bản xuất Figma của dự án.
 
 [Xem kế hoạch một ngày](PLAN.md) · [Xem kết quả kiểm thử](TESTING.md) · [Xem schema PostgreSQL](server/schema.sql) · [Kế hoạch và mô phỏng V3](docs/PLAN-V3.md)
+
+## V4.0 trên web
+
+- **Bệnh nhân** có thể đặt lịch từ trang chủ, chọn giờ gần nhất và theo dõi phiếu tại quầy. Khi tải lại trang trong cùng tab ở bước chọn giờ hoặc xem lại, ứng dụng kiểm tra lại giờ trước khi cho đặt. Chỉ khôi phục lịch thông thường cho bản thân. Ghi chú chỉ được giữ khi quay lại trong ứng dụng.
+- **Bác sĩ** thấy lượt hiện tại, lọc người đã đến và chuyển thẳng tới mục còn thiếu trước khi ký. Xét nghiệm và tái khám nằm trong phần tùy chọn.
+- **Quản trị** đổi ngày để xem lịch, bác sĩ có ca và yêu cầu chờ duyệt. Quầy tiếp nhận luôn dùng ngày hôm nay. Vào **Bác sĩ → Sửa** để chỉnh thông tin hoặc ảnh.
+- **Bản nhóm** dùng mã mời cho hồ sơ bệnh nhân mẫu. Nhân viên chọn **Tài khoản riêng** và nhập thêm tài khoản, mật khẩu. Phiên nhân viên từ bản cũ cần đăng nhập lại.
 
 ## Một lượt khám trên ba phiên
 

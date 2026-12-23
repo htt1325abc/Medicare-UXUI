@@ -405,6 +405,7 @@ function App() {
                   backgroundColor: 'white',
                   paddingTop: 8,
                   paddingBottom: Math.max(bottom, 9),
+                  alignItems: 'flex-start',
                   gap: 0,
                 },
               ]}
@@ -416,7 +417,7 @@ function App() {
                     key={k}
                     onPress={() => tab(k)}
                     accessibilityState={{ selected: on }}
-                    style={{ alignItems: 'center', flex: 1, gap: 4 }}
+                    style={{ alignItems: 'center', flex: 1, gap: 4, paddingHorizontal: 2 }}
                   >
                     <View
                       style={{
@@ -440,7 +441,13 @@ function App() {
                       )}
                       <I color={on ? c.blue : c.muted} size={21} strokeWidth={on ? 2.4 : 1.8} />
                     </View>
-                    <T s={12} center color={on ? c.blue : c.muted} w={on ? 700 : 500}>
+                    <T
+                      s={12}
+                      style={{ maxWidth: '100%' }}
+                      center
+                      color={on ? c.blue : c.muted}
+                      w={on ? 700 : 500}
+                    >
                       {title}
                     </T>
                   </Hit>

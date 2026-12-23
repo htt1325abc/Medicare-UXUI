@@ -1,10 +1,8 @@
 import { QueueTicket } from './queue'
-import { periods, periodFor } from './schedule'
+import { periods, periodFor, canComplete, upcoming, visitOrder } from './schedule'
 import { Week } from './home'
-import { Platform } from 'react-native'
-import { canComplete, upcoming, visitOrder } from './schedule'
 import React, { useState, useEffect } from 'react'
-import { View, ScrollView } from 'react-native'
+import { View, ScrollView, Platform } from 'react-native'
 import {
   ChevronDown,
   ChevronUp,
@@ -250,15 +248,31 @@ export function Visits() {
                 ? 'Sớm nhất ' + (free[0].day === d.day ? 'hôm nay' : date(free[0].day).slice(0, 5))
                 : 'Đã kín lịch',
             ],
-          ].map(([v, k]) => (
-            <View key={k} style={flex}>
+          ].map(([v, k], index) => (
+            <Hit
+              key={k}
+              style={[
+                flex,
+                {
+                  paddingVertical: 6,
+                  borderRadius: 12,
+                  backgroundColor: index === 2 && free.length && patient ? c.light : 'transparent',
+                },
+              ]}
+              label={'Chọn giờ ' + v + ' · ' + k}
+              onPress={
+                index === 2 && free.length && patient
+                  ? () => go('book', { ...p, day: free[0].day, slot: free[0].id })
+                  : undefined
+              }
+            >
               <T s={17} center w={700} color={c.blue}>
                 {v}
               </T>
-              <Muted s={11} center>
+              <Muted s={12} center>
                 {k}
               </Muted>
-            </View>
+            </Hit>
           ))}
         </Card>
         <Section>Giới thiệu</Section>
@@ -731,11 +745,14 @@ export function Visits() {
             Đặt lịch mới
           </Btn>
         )}
-        {patient && <ShiftLink />}
+        <T w={700} s={17}>
+          {list.length} lịch hẹn{calendar ? ' · ' + date(day) : ''}
+        </T>
         {list.map((x) => (
           <Visit key={x.id} a={x} />
         ))}
         {!list.length && <Empty>Chưa có lịch phù hợp.</Empty>}
+        {patient && <ShiftLink />}
       </Page>
     )
   }

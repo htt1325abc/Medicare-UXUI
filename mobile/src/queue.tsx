@@ -55,7 +55,7 @@ const reasons: Record<string, string> = {
 const time = (iso: string) => new Date(Date.parse(iso) + 7 * 3600000).toISOString().slice(11, 16)
 
 export function QueueTicket({ a, compact = false }: { a: Row; compact?: boolean }) {
-  const { data: d, go } = useApp()
+  const { data: d, go, screen } = useApp()
   const q = d.queue.find((x) => x.appointment === a.id)
   const room = byId(d.rooms, a.room_id)
   const called = q?.state === 'called'
@@ -131,10 +131,18 @@ export function QueueTicket({ a, compact = false }: { a: Row; compact?: boolean 
         {compact && (
           <Hit
             style={[row, { minHeight: 46 }]}
-            onPress={() => go(a.status === 'completed' ? 'result' : 'detail', { id: a.id })}
+            onPress={() =>
+              screen === 'home'
+                ? go('queue')
+                : go(a.status === 'completed' ? 'result' : 'detail', { id: a.id })
+            }
           >
             <T color={mint} w={700} style={flex}>
-              {a.status === 'completed' ? 'Xem kết quả' : 'Xem chi tiết lịch'}
+              {screen === 'home'
+                ? 'Xem phiếu khám'
+                : a.status === 'completed'
+                  ? 'Xem kết quả'
+                  : 'Xem chi tiết lịch'}
             </T>
             <ArrowRight size={18} color={mint} />
           </Hit>
@@ -309,7 +317,7 @@ export function Queue() {
   const admin = d.me.role === 'admin'
   const [room, selectRoom] = useScreenValue('room', 0)
   const [search, setSearch] = useScreenValue('search', p.id ? 'MC-' + p.id : '')
-  const [group, select] = useScreenValue('group', admin || p.id ? 'Tất cả' : 'Đã đến')
+  const [group, select] = useScreenValue('group', (admin && !p.arrived) || p.id ? 'Tất cả' : 'Đã đến')
   const today = d.appointments.filter(
     (a) =>
       !a.affected &&

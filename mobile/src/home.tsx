@@ -227,7 +227,7 @@ function options(d: State) {
   for (const s of d.slots)
     if (opening(s, d)) {
       const group = map.get(s.doctor) || []
-      if (group.length < 2 && (!group.length || s.day === group[0].day)) group.push(s)
+      if (group.length < 3 && (!group.length || s.day === group[0].day)) group.push(s)
       map.set(s.doctor, group)
     }
   return map
@@ -306,9 +306,23 @@ function PatientHome() {
               {pending.length} yêu cầu chờ xác nhận →
             </Link>
           )}
-          <Btn icon={CalendarPlus} onPress={() => go('specialties')}>
-            Đặt lịch khám
-          </Btn>
+          <View style={[row, { justifyContent: 'space-between', flexWrap: 'wrap' }]}>
+            <Link onPress={() => tab('visits')}>Tất cả lịch hẹn</Link>
+            <Link onPress={() => go('specialties')}>＋ Đặt lịch khác</Link>
+          </View>
+        </>
+      )}
+      {visit && (
+        <>
+          {last && last.day === d.day && (
+            <Menu
+              icon={FileCheck2}
+              title={'Kết quả · ' + last.patient_name}
+              sub={date(last.day) + ' · BS. ' + last.doctor_name}
+              onPress={() => go('result', { id: last.id })}
+            />
+          )}
+          {shortcuts}
         </>
       )}
       <Hit
@@ -330,23 +344,67 @@ function PatientHome() {
           Tìm bác sĩ, chuyên khoa
         </Muted>
       </Hit>
-      <Card>
-        <Menu
-          icon={CalendarCheck2}
-          title="Việc hôm nay"
-          sub="Nhắc thuốc, lời dặn và đặt tái khám"
-          onPress={() => go('aftercare')}
-        />
-      </Card>
-      {!d.waiting.some((w) => w.state === 'offered') && <ShiftLink />}
-      {visit && shortcuts}
-      {last && (!visit || last.day === d.day) && (
-        <Menu
-          icon={FileCheck2}
-          title={'Kết quả · ' + last.patient_name}
-          sub={date(last.day) + ' · BS. ' + last.doctor_name}
-          onPress={() => go('result', { id: last.id })}
-        />
+      {!visit && (
+        <Btn icon={CalendarPlus} onPress={() => go('specialties')}>
+          Đặt lịch khám
+        </Btn>
+      )}
+      {visit && (
+        <>
+          <Menu
+            icon={CalendarCheck2}
+            title="Việc hôm nay"
+            sub="Nhắc thuốc, lời dặn và đặt tái khám"
+            onPress={() => go('aftercare')}
+          />
+          {!d.waiting.some((w) => w.state === 'offered') && <ShiftLink />}
+        </>
+      )}
+      <Section action="Xem tất cả" onPress={() => go('search')}>
+        Lịch trống gần nhất
+      </Section>
+      {doctors.slice(0, visit ? 1 : 2).map((x) => {
+        const hours = free.get(x.id)!
+        return (
+          <View key={x.id} style={{ gap: 13, backgroundColor: c.bg, borderRadius: 18, padding: 14 }}>
+            <Hit onPress={() => go('doctor', { id: x.id })} style={row}>
+              <Avatar name={x.name} square size={56} photo={x.photo} />
+              <View style={flex}>
+                <T w={600} s={16}>
+                  BS. {x.name}
+                </T>
+                <Muted s={14}>
+                  {x.specialty_name} · {cash(x.fee)}
+                </Muted>
+              </View>
+              <ChevronRight size={19} color={c.muted} />
+            </Hit>
+            <View style={[row, { gap: 6 }]}>
+              <Muted s={13} style={{ flexShrink: 1 }}>
+                {hours[0].day === d.day ? 'Hôm nay' : date(hours[0].day).slice(0, 5)}
+              </Muted>
+              {hours.map((h) => (
+                <Btn
+                  key={h.id}
+                  kind="light"
+                  small
+                  style={[
+                    flex,
+                    { backgroundColor: 'white', paddingHorizontal: 4, borderWidth: 1, borderColor: c.line },
+                  ]}
+                  onPress={() => go('book', { id: x.id, day: h.day, slot: h.id })}
+                >
+                  {h.hour}
+                </Btn>
+              ))}
+            </View>
+          </View>
+        )
+      })}
+      {!doctors.length && (
+        <Empty action="Xem bác sĩ" onPress={() => go('search')}>
+          Hiện chưa có giờ trống.
+        </Empty>
       )}
       <Section action="Xem tất cả" onPress={() => go('specialties')}>
         Chuyên khoa
@@ -364,50 +422,26 @@ function PatientHome() {
           Tìm chuyên khoa
         </Btn>
       )}
-      <View style={[rule, { marginTop: 6 }]} />
-      <Section action="Xem tất cả" onPress={() => go('search')}>
-        Lịch trống gần nhất
-      </Section>
-      {doctors.slice(0, 3).map((x) => {
-        const hours = free.get(x.id)!
-        return (
-          <View key={x.id} style={{ gap: 12, borderBottomWidth: 1, borderColor: c.line, paddingBottom: 14 }}>
-            <Hit onPress={() => go('doctor', { id: x.id })} style={row}>
-              <Avatar name={x.name} size={48} photo={x.photo} />
-              <View style={flex}>
-                <T w={600} s={16}>
-                  BS. {x.name}
-                </T>
-                <Muted s={14}>
-                  {x.specialty_name} · {cash(x.fee)}
-                </Muted>
-              </View>
-              <ChevronRight size={19} color={c.muted} />
-            </Hit>
-            <View style={row}>
-              <Muted s={14} style={flex}>
-                {hours[0].day === d.day ? 'Hôm nay' : date(hours[0].day).slice(0, 5)}
-              </Muted>
-              {hours.map((h) => (
-                <Btn
-                  key={h.id}
-                  kind="light"
-                  style={flex}
-                  onPress={() => go('book', { id: x.id, day: h.day, slot: h.id })}
-                >
-                  {h.hour}
-                </Btn>
-              ))}
-            </View>
-          </View>
-        )
-      })}
-      {!doctors.length && (
-        <Empty action="Xem bác sĩ" onPress={() => go('search')}>
-          Hiện chưa có giờ trống.
-        </Empty>
+      {!visit && (
+        <>
+          {shortcuts}
+          {last && (
+            <Menu
+              icon={FileCheck2}
+              title={'Kết quả · ' + last.patient_name}
+              sub={date(last.day) + ' · BS. ' + last.doctor_name}
+              onPress={() => go('result', { id: last.id })}
+            />
+          )}
+          <Menu
+            icon={CalendarCheck2}
+            title="Việc hôm nay"
+            sub="Nhắc thuốc, lời dặn và đặt tái khám"
+            onPress={() => go('aftercare')}
+          />
+          {!d.waiting.some((w) => w.state === 'offered') && <ShiftLink />}
+        </>
       )}
-      {!visit && shortcuts}
       <Menu title="Kiến thức sức khỏe" icon={Newspaper} onPress={() => go('articles')} />
     </Page>
   )
@@ -530,10 +564,74 @@ function DoctorHome() {
   const list = agenda.filter((a) => a.day === day)
   const queueToday = d.queue.filter((x) => ['waiting', 'called', 'in_progress', 'skipped'].includes(x.state))
   const next = nextVisit(agenda, d)
-  const showNext = next && next.day !== day
+  const current = ['in_progress', 'called', 'waiting', 'skipped']
+    .map((state) => queueToday.find((q) => q.state === state))
+    .find(Boolean)
+  const active = current && byId(d.appointments, current.appointment)
+  const focus = active || next
+  const waiting = queueToday.filter((q) => q.state === 'waiting').length
   return (
     <Page root>
       <StaffHeader day={day} />
+      {day === d.day ? (
+        <LinearGradient
+          colors={[c.navy, '#075558']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={{ padding: 18, borderRadius: 22, gap: 12 }}
+        >
+          <View style={[row, { justifyContent: 'space-between', flexWrap: 'wrap' }]}>
+            <Label color={mint}>{current ? status[current.state] || 'Đã đến' : 'CA TIẾP THEO'}</Label>
+            <T color="white" s={13}>
+              {current?.room_name || (next ? (next.day === day ? 'Hôm nay' : date(next.day)) : date(day))}
+            </T>
+          </View>
+          {focus ? (
+            <Hit
+              onPress={() => (current ? go('queue') : go('detail', { id: focus.id }))}
+              style={[row, { flexWrap: 'wrap', minHeight: 48 }]}
+            >
+              <T w={800} s={28} color="white">
+                {current?.ticket || focus.hour}
+              </T>
+              <View
+                style={[flex, { minWidth: 130, borderLeftWidth: 1, borderColor: '#76AEAF', paddingLeft: 12 }]}
+              >
+                <T w={700} color="white" s={16}>
+                  {focus.patient_name}
+                </T>
+                <T color="#D0F6F1" s={13}>
+                  {current ? focus.hour + ' · ' : ''}MC-{focus.id}
+                </T>
+              </View>
+              <ChevronRight color={mint} size={18} />
+            </Hit>
+          ) : (
+            <T color="white" s={19} w={600}>
+              Chưa có ca tiếp theo
+            </T>
+          )}
+          <View style={{ borderTopWidth: 1, borderStyle: 'dashed', borderColor: '#79ABAD' }} />
+          <Hit onPress={() => go('queue')} style={[row, { minHeight: 44 }]}>
+            <UserCheck color={mint} size={21} />
+            <View style={flex}>
+              <T w={700} color="white">
+                Hàng chờ hôm nay
+              </T>
+              <T color="#D0F6F1" s={13}>
+                {waiting ? waiting + ' người chờ khám' : 'Không có người chờ'}
+              </T>
+            </View>
+            <View style={{ padding: 10, backgroundColor: mint, borderRadius: 20 }}>
+              <ArrowRight color={c.navy} size={20} />
+            </View>
+          </Hit>
+        </LinearGradient>
+      ) : (
+        <Btn kind="light" icon={CalendarDays} onPress={() => set('')}>
+          Về hôm nay
+        </Btn>
+      )}
       <Week
         day={day}
         set={set}
@@ -551,24 +649,10 @@ function DoctorHome() {
       >
         <Clock3 color={pending.length ? c.orange : c.muted} size={20} />
         <T s={14} w={600} color={pending.length ? c.orange : c.muted} style={flex}>
-          {pending.length ? pending.length + ' yêu cầu chờ xác nhận' : 'Không có yêu cầu chờ duyệt'}
+          {pending.length ? pending.length + ' chờ duyệt · Tất cả các ngày' : 'Không có yêu cầu chờ duyệt'}
         </T>
         <ChevronRight color={c.orange} size={18} />
       </Hit>
-      <Menu
-        icon={UserCheck}
-        title="Hàng chờ hôm nay"
-        sub={queueToday.length ? queueToday.length + ' lượt tại phòng khám' : 'Chưa có người nhận số'}
-        onPress={() => go('queue')}
-      />
-      {showNext && (
-        <Menu
-          icon={CalendarDays}
-          title={'Ca tiếp theo · ' + next.hour + ' ngày ' + date(next.day).slice(0, 5)}
-          sub={next.patient_name}
-          onPress={() => go('detail', { id: next.id })}
-        />
-      )}
       {!list.length && (
         <Empty
           action={day === d.day ? 'Xem lịch làm việc' : 'Về hôm nay'}
@@ -586,7 +670,7 @@ function DoctorHome() {
               {name}
             </Section>
             {group.map((a) => {
-              const highlight = next?.id === a.id
+              const highlight = !active && next?.id === a.id
               const open = () => go('detail', { id: a.id })
               return (
                 <View key={a.id} style={[row, { gap: 8, alignItems: 'flex-start' }]}>
@@ -659,18 +743,16 @@ function AdminHome() {
   const pending = d.appointments.filter((a) => a.status === 'pending')
   const queueToday = d.queue.filter((x) => ['waiting', 'called', 'in_progress', 'skipped'].includes(x.state))
   const showPending = () => tab('visits', { filter: 'pending' })
+  const count = bookings.filter((a) => a.status === 'pending').length
+  const openDay = () => tab('visits', { day, filter: 'active' })
+  const openPendingDay = () => tab('visits', { day, filter: 'pending' })
   const stats: [number, string, () => void][] = [
-    [bookings.length, 'Lịch trong ngày', () => tab('visits', { day, filter: 'active' })],
-    [active.size, 'Có ca làm', () => tab('doctors', { day })],
-    [
-      bookings.filter((a) => a.status === 'pending').length,
-      'Chờ duyệt',
-      () => tab('visits', { day, filter: 'pending' }),
-    ],
+    [bookings.length, 'Lịch hẹn', openDay],
+    [active.size, 'Bác sĩ có ca', () => tab('doctors', { day })],
+    [count, 'Chờ duyệt', openPendingDay],
   ]
   const queue: [string, any, number, () => void][] = [
     ['Duyệt lịch hẹn', CalendarCheck2, pending.length, showPending],
-    ['Tiếp nhận hôm nay', UserCheck, queueToday.length, () => go('queue')],
   ]
   if (permitted)
     queue.push(
@@ -691,50 +773,69 @@ function AdminHome() {
   return (
     <Page root>
       <StaffHeader admin />
-      <Hit
-        onPress={() => setShow(!show)}
-        style={[row, { backgroundColor: c.bg, borderRadius: 13, paddingHorizontal: 14, minHeight: 48 }]}
+      <View style={{ gap: 14, padding: 16, borderRadius: 22, backgroundColor: c.navy }}>
+        <Hit
+          onPress={() => setShow(!show)}
+          accessibilityState={{ expanded: show }}
+          style={[row, { minHeight: 44, gap: 8 }]}
+        >
+          <CalendarDays color={mint} size={20} />
+          <T color="white" w={600} style={flex}>
+            {day === d.day ? 'Hôm nay, ' : weekday(day) + ', '}
+            {date(day)}
+          </T>
+          <T color={mint} s={13} w={600}>
+            {show ? 'Thu gọn' : 'Đổi ngày'}
+          </T>
+          <ChevronDown size={18} color={mint} />
+        </Hit>
+        {show && (
+          <View style={{ backgroundColor: 'white', padding: 6, borderRadius: 16 }}>
+            <Week
+              min={d.day}
+              max={later(d.day, 90)}
+              marked={new Set(d.slots.filter((x) => x.enabled).map((x) => x.day))}
+              day={day}
+              set={(x) => {
+                set(x)
+                setShow(false)
+              }}
+            />
+          </View>
+        )}
+        <View style={[row, { gap: 0, alignItems: 'stretch', paddingVertical: 7 }]}>
+          {stats.map(([n, t, fn], i) => (
+            <Hit
+              key={t}
+              onPress={fn}
+              style={[flex, { borderLeftWidth: i ? 1 : 0, borderColor: '#537481', paddingLeft: i ? 10 : 0 }]}
+            >
+              <T s={34} w={700} color={i === 2 ? mint : 'white'}>
+                {n}
+              </T>
+              <T s={13} color="#D0F6F1">
+                {t}
+              </T>
+            </Hit>
+          ))}
+        </View>
+        <Btn kind="white" icon={CalendarCheck2} onPress={count ? openPendingDay : openDay}>
+          {count
+            ? 'Duyệt ' + count + ' lịch ngày ' + date(day).slice(0, 5)
+            : 'Xem lịch ngày ' + date(day).slice(0, 5)}
+        </Btn>
+      </View>
+      <View
+        style={{ backgroundColor: c.light, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10 }}
       >
-        <CalendarDays color={c.blue} size={20} />
-        <T w={600} style={flex}>
-          {day === d.day ? 'Hôm nay, ' : weekday(day) + ', '}
-          {date(day)}
-        </T>
-        <ChevronDown size={18} color={c.ink} />
-      </Hit>
-      {show && (
-        <Week
-          min={d.day}
-          max={later(d.day, 90)}
-          marked={new Set(d.slots.filter((x) => x.enabled).map((x) => x.day))}
-          day={day}
-          set={(x) => {
-            set(x)
-            setShow(false)
-          }}
+        <Menu
+          title="Tiếp nhận hôm nay"
+          icon={UserCheck}
+          sub={'Quầy ngày ' + date(d.day).slice(0, 5) + ' · ' + queueToday.length + ' lượt đã đến'}
+          onPress={() => go('queue', { arrived: true })}
         />
-      )}
-      <View style={[row, { gap: 0, alignItems: 'stretch', paddingVertical: 7 }]}>
-        {stats.map(([n, t, fn], i) => (
-          <Hit
-            key={t}
-            onPress={fn}
-            style={[flex, { borderLeftWidth: i ? 1 : 0, borderColor: c.line, paddingLeft: i ? 14 : 0 }]}
-          >
-            <T s={34} w={700} color={i === 2 ? c.orange : c.ink}>
-              {n}
-            </T>
-            <Muted>{t}</Muted>
-          </Hit>
-        ))}
       </View>
-      <View style={rule} />
-      <View style={[row, { justifyContent: 'space-between' }]}>
-        <T w={700} s={19}>
-          Cần xử lý
-        </T>
-        <Muted>Tất cả ngày</Muted>
-      </View>
+      <Section>Tất cả các ngày</Section>
       <View>
         {queue.map(([t, I, n, fn], i) => (
           <Hit key={t} onPress={fn} style={[row, { minHeight: 59 }]}>
@@ -800,7 +901,9 @@ export function Chart({
         <T s={17} w={700} style={flex}>
           {paidOnly ? 'Lượt đã thu' : 'Lịch hẹn'}
         </T>
-        <Muted>{days} ngày qua</Muted>
+        <Muted>
+          {days} ngày đến {date(d.day).slice(0, 5)}
+        </Muted>
       </View>
       <View style={row}>
         <T s={26} w={700}>
@@ -911,6 +1014,7 @@ export function Directory() {
         <DoctorCard
           key={x.id}
           d={x}
+          edit={admin && d.me.info.level !== 'Lễ tân' ? () => go('editDoctor', { id: x.id }) : undefined}
           onPress={() => go('doctor', { id: x.id, patient: p.patient, family: p.family })}
         />
       ))}

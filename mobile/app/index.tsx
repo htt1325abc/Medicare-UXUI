@@ -34,6 +34,7 @@ import { Shifts } from '../src/shifts'
 import { Aftercare, ReminderForm } from '../src/aftercare'
 import { Care } from '../src/care'
 import { Office } from '../src/office'
+import { Ledger } from '../src/ledger'
 import { Arrival } from '../src/arrival'
 import { Queue } from '../src/queue'
 import { Account } from '../src/account'
@@ -92,6 +93,7 @@ function Route({ s }: { s: string }) {
   if (s === 'shifts') return <Shifts />
   if (s === 'aftercare') return <Aftercare />
   if (s === 'reminderForm') return <ReminderForm />
+  if (s === 'ledger') return <Ledger />
   if (s === 'arrival' || s === 'scan') return <Arrival />
   if (s === 'queue') return <Queue />
   if (

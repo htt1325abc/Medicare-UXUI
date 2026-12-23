@@ -48,6 +48,7 @@ import {
   later,
   match,
 } from './ui'
+import { PaymentAction } from './ledger'
 import { collectible } from './schedule'
 import { Chart } from './home'
 import { DoctorPortrait, type PortraitDraft } from './doctor-portrait'
@@ -81,6 +82,8 @@ function TableBrowser() {
           'slots',
           'appointments',
           'visit_queue',
+          'ledger',
+          'cash_shifts',
           'follow_ups',
           'time_off',
           'shift_templates',
@@ -383,6 +386,9 @@ export function Office() {
   if (s === 'payments')
     return (
       <Page title="Thanh toán" action={<Link onPress={() => go('report')}>Báo cáo</Link>}>
+        <Btn icon={Wallet} onPress={() => go('ledger')}>
+          Sổ thu hoàn và chốt ca
+        </Btn>
         <Card>
           {['paid', 'unpaid', 'refund_pending'].map((k) => (
             <KV
@@ -412,16 +418,7 @@ export function Office() {
               </Link>
               <Tag value={x.status} />
               <KV k={payments[x.payment]} v={cash(x.fee)} />
-              {collectible(x) && (
-                <Btn small onPress={() => run('collect', { id: x.id }, 'Đã ghi nhận khoản thu mẫu')}>
-                  Ghi nhận thu tại quầy
-                </Btn>
-              )}
-              {x.payment === 'refund_pending' && (
-                <Btn small onPress={() => run('refund', { id: x.id }, 'Đã ghi nhận hoàn tiền mẫu')}>
-                  Xác nhận hoàn tiền thử
-                </Btn>
-              )}
+              {(collectible(x) || x.payment === 'refund_pending') && <PaymentAction bill={x} />}
             </Card>
           ))}
       </Page>
@@ -479,6 +476,12 @@ export function Office() {
     }
     return (
       <Page title="Báo cáo">
+        <Menu
+          icon={Wallet}
+          title="Sổ thu hoàn"
+          sub="Theo ngày giao dịch · Có trong tệp Excel"
+          onPress={() => go('ledger')}
+        />
         <Chips
           options={[
             { id: 7, name: '7 ngày' },

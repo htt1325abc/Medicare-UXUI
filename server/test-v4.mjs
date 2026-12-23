@@ -50,3 +50,53 @@ test('Arrival passes are scoped, expire, rotate, and cannot be redeemed twice', 
   await rows("update appointments set status='cancelled' where id=$1", id)
   await assert.rejects(preview(second.code))
 })
+test('Cash reconciliation is transactional, isolated from online payments and visit dates', async () => {
+  const id = 1 // confirmed tomorrow
+  for (const denied of [d, desk, p]) {
+    assert.equal((await data(denied)).ledger, null)
+    await assert.rejects(call('openCash', { amount: 0 }, denied), { status: 403 })
+    await assert.rejects(call('tables', { table: 'ledger' }, denied), { status: 403 })
+  }
+  await assert.rejects(call('collect', { id }, a), { status: 409 })
+  await assert.rejects(call('openCash', { amount: -1 }, a), { status: 400 })
+  const { id: shift } = await call('openCash', { amount: '100000' }, a)
+  await assert.rejects(call('openCash', { amount: 0 }, a), { status: 409 })
+  await assert.rejects(call('collect', { id, shift }, desk), { status: 403 })
+  const calls = await Promise.allSettled([1, 2].map(() => call('collect', { id, shift }, a)))
+  assert.equal(calls.filter((r) => r.status === 'fulfilled').length, 1)
+  const state = (await data(a)).ledger
+  assert.equal(state.entries.length, 1)
+  assert.equal(state.entries[0].day, today())
+  assert.equal(Number(state.shifts[0].net), 200000)
+  const close = { id: shift, amount: 299000, entries: 1 }
+  await assert.rejects(call('closeCash', { ...close, entries: 0 }, a), { status: 409 })
+  await assert.rejects(call('closeCash', close, a), { status: 400 })
+  await assert.rejects(call('closeCash', { ...close, reason: 'Test' }, desk), { status: 403 })
+  assert.equal((await call('closeCash', { ...close, reason: 'Thử lệch quầy' }, a)).delta, -1000)
+  await assert.rejects(call('closeCash', close, a), { status: 409 })
+  await call('cancel', { id, reason: 'Thử hoàn' }, a)
+  await assert.rejects(call('refund', { id, shift }, a), { status: 409 })
+  const next = await call('openCash', { amount: 200000 }, a)
+  await call('refund', { id, shift: next.id }, a)
+  await assert.rejects(call('refund', { id, shift: next.id }, a))
+  const slot = (await data(p)).slots.find((x) => x.day === today(3) && x.doctor === 2)
+  const book = await call('hold', { id: slot.id, key: 'bank-1' }, p)
+  await call('pay', { id: book.id, method: 'bank', code: 'KHAMMOI20' }, p)
+  await call('pay', { id: book.id, method: 'bank' }, p)
+  await call('reject', { id: book.id, reason: 'Hết ca' }, d)
+  await call('refund', { id: book.id }, a)
+  const after = (await data(a)).ledger
+  assert.equal(after.entries.length, 4)
+  assert.deepEqual(
+    after.entries.map((x) => x.amount),
+    [160000, 160000, 200000, 200000],
+  )
+  assert.equal(after.entries[0].shift, null)
+  assert.equal(Number(after.shifts[0].net), -200000)
+  assert.equal(Number(after.shifts[1].expected), 300000)
+  assert.equal((await call('closeCash', { id: next.id, amount: 0, entries: 1 }, a)).delta, 0)
+  const ExcelJS = (await import('exceljs')).default
+  const wb = new ExcelJS.Workbook()
+  await wb.xlsx.load(Buffer.from((await call('xlsx', { days: 7 }, a)).content, 'base64'))
+  assert.deepEqual(wb.getWorksheet('Sổ thu hoàn').lastRow.values.slice(8), [360000, 360000, 0])
+})

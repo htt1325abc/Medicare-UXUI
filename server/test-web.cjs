@@ -47,6 +47,34 @@ const shot = async (p, name) => {
       session(360, 'Bác sĩ'),
       session(430, 'Quản trị'),
     ])
+    if (process.argv.includes('--ledger')) {
+      await click(a, 'Cài đặt')
+      await click(a, 'Thanh toán')
+      await click(a, 'Sổ thu hoàn và chốt ca')
+      await click(a, 'Mở ca thu ngân')
+      await a.getByLabel('Tiền đầu ca (đ)', { exact: true }).fill('100000')
+      await click(a, 'Đối chiếu số tiền')
+      await click(a, 'Xác nhận mở ca')
+      await click(a, 'Thu tiền mặt')
+      await click(a, 'Xác nhận giao dịch')
+      await click(a, 'Sổ thu hoàn và chốt ca')
+      await see(a, '300.000 đ')
+      await see(a, /GD-1 · Tiền mặt/)
+      await shot(a, 'ledger')
+      await click(a, 'Kiểm đếm và chốt ca')
+      await a.getByLabel('Tiền mặt kiểm đếm (đ)', { exact: true }).fill('295000')
+      await see(a, 'Thiếu 5.000 đ')
+      await a.getByLabel('Lý do chênh lệch', { exact: true }).fill('Kiểm thử cuối ngày')
+      await click(a, 'Đối chiếu số tiền')
+      await shot(a, 'closing')
+      await click(a, 'Xác nhận chốt ca')
+      await click(a, 'Ca 1 · Đã chốt')
+      await see(a, 'Kiểm thử cuối ngày')
+      await shot(a, 'receipt')
+      assert.deepEqual(errors, [])
+      console.log('Counter opening, receipt, counted discrepancy, closing, shift history passed')
+      return
+    }
     if (process.argv.includes('--arrival')) {
       await click(d, 'Hàng chờ hôm nay')
       await click(a, 'Tiếp nhận hôm nay')

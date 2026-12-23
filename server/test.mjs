@@ -84,8 +84,9 @@ test('concurrent booking, idempotency, acceptance, results and AI', async () => 
   await call('complete', { id, diagnosis: 'demo', notes: 'test', drugs: [{ name: 'A', dose: 'B' }] }, doctor)
   assert.ok((await data(patient)).results.some((x) => x.appointment === id))
   assert.ok(!(await data(second)).results.some((x) => x.appointment === id))
-  await call('collect', { id }, admin)
-  await assert.rejects(call('collect', { id }, admin))
+  const shift = (await call('openCash', { amount: 0 }, admin)).id
+  await call('collect', { id, shift }, admin)
+  await assert.rejects(call('collect', { id, shift }, admin))
 })
 test('move, reject, refund and availability', async () => {
   const { id } = await hold('09:30', 'move')

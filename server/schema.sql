@@ -158,3 +158,22 @@ CREATE TABLE IF NOT EXISTS arrival_passes (
  consumed timestamptz
 );
 ALTER TABLE arrival_passes ENABLE ROW LEVEL SECURITY;
+
+CREATE TABLE IF NOT EXISTS cash_shifts (
+ id serial PRIMARY KEY, opened_by int NOT NULL REFERENCES accounts, opened_at timestamptz NOT NULL,
+ opening bigint NOT NULL CHECK (opening>=0), closed_by int REFERENCES accounts, closed_at timestamptz,
+ counted bigint CHECK (counted>=0), expected bigint, reason text NOT NULL DEFAULT '',
+ CHECK ((closed_at IS NULL AND closed_by IS NULL AND counted IS NULL AND expected IS NULL)
+ OR (closed_at IS NOT NULL AND closed_by IS NOT NULL AND counted IS NOT NULL AND expected IS NOT NULL
+ AND (counted=expected OR length(trim(reason))>0)))
+);
+CREATE UNIQUE INDEX IF NOT EXISTS one_cash_shift ON cash_shifts((true)) WHERE closed_at IS NULL;
+CREATE TABLE IF NOT EXISTS ledger (
+ id serial PRIMARY KEY, appointment int NOT NULL REFERENCES appointments, actor int NOT NULL REFERENCES accounts,
+ kind text NOT NULL CHECK(kind IN ('collect','refund')), method text NOT NULL, amount int NOT NULL CHECK(amount>=0),
+ shift int REFERENCES cash_shifts, recorded timestamptz NOT NULL, UNIQUE(appointment,kind),
+ CHECK ((method='counter')=(shift IS NOT NULL))
+);
+CREATE INDEX IF NOT EXISTS ledger_shift ON ledger(shift);
+ALTER TABLE cash_shifts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE ledger ENABLE ROW LEVEL SECURITY;

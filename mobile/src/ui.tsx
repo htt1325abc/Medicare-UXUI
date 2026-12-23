@@ -47,6 +47,7 @@ export type State = {
   slots: Row[]
   rooms: Row[]
   queue: Row[]
+  ledger: { shifts: Row[]; entries: Row[] } | null
   queueStats: Row[]
   drafts: Row[]
   versions: Row[]

@@ -1,3 +1,4 @@
+import { ledgerData, shiftCash, recordPayment, exportLedger } from './ledger.mjs'
 import { arrival } from './arrival.mjs'
 import { team, invited, sessionHash as hash } from './hosting.mjs'
 import { records, saveDraft, closeDraft, publish } from './records.mjs'
@@ -126,6 +127,7 @@ async function snapshot(u) {
     ...(await records(u, appointments)),
     ...(await shiftData(u, appointments)),
     ...(await aftercare(u, appointments)),
+    ledger: admin && price(u) ? await ledgerData() : null,
     me: u,
     day: today(),
     clock: clock(),
@@ -311,6 +313,10 @@ export async function service(op, b = {}, token = '') {
     patient = u.role === 'patient',
     manager = admin && price(u)
   const id = Number(b.id) || 0
+  if (['openCash', 'closeCash'].includes(op)) {
+    check(manager)
+    return shiftCash(op, b, u, check)
+  }
   if (op === 'data') return snapshot(u)
   if (op === 'doctorPhoto') {
     const photo = await one(
@@ -544,6 +550,7 @@ export async function service(op, b = {}, token = '') {
         b.method === 'counter' ? 'unpaid' : 'paid',
         id,
       )
+      if (b.method !== 'counter') await recordPayment(u, await appointment(id), 'collect', b, check)
     } else if (op === 'move') {
       check(mine || admin)
       if (!['confirmed', 'pending'].includes(a.status)) conflict()
@@ -584,6 +591,7 @@ export async function service(op, b = {}, token = '') {
           : a.payment !== 'refund_pending'
       )
         conflict()
+      await recordPayment(u, a, op, b, check)
       await rows('update appointments set payment=$1 where id=$2', op === 'collect' ? 'paid' : 'refunded', id)
     } else if (op === 'complete') {
       check(assigned)
@@ -924,11 +932,14 @@ export async function service(op, b = {}, token = '') {
     sheet.addRow({ id: 'Tổng', fee: paid.reduce((t, x) => t + x.fee, 0) })
     sheet.getColumn(4).numFmt = '#,##0'
     sheet.getRow(1).font = { bold: true }
+    await exportLedger(workbook, today(1 - b.days), today())
     return { content: Buffer.from(await workbook.xlsx.writeBuffer()).toString('base64') }
   }
   if (op === 'tables') {
     check(isSuper(u))
     const queries = {
+      ledger: 'select * from ledger order by id desc',
+      cash_shifts: 'select * from cash_shifts order by id desc',
       appointments:
         'select id,slot,patient,family_id,follow_id,status,fee,payment,method from appointments order by id desc',
       slots: 'select id,doctor,room_id,day,hour,enabled from slots order by id desc',

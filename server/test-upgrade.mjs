@@ -5,12 +5,17 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import assert from 'node:assert/strict'
+const v44 = process.argv.includes('--v44')
+const reference = v44 ? 'fe3f880' : 'fbbc4dd'
 const base = fileURLToPath(new URL('.', import.meta.url))
 const dir = await mkdtemp(join(tmpdir(), 'medicare-upgrade-'))
 const env = { ...process.env, MED_DB: join(dir, 'clinic'), DATABASE_URL: '', RENDER: 'false', TEAM_DEMO: '0' }
 try {
   for (const file of ['schema.sql', 'db.mjs', 'hosting.mjs']) {
-    await writeFile(join(dir, file), execFileSync('git', ['show', 'fbbc4dd:server/' + file], { cwd: base }))
+    await writeFile(
+      join(dir, file),
+      execFileSync('git', ['show', reference + ':server/' + file], { cwd: base }),
+    )
   }
   await symlink(join(base, 'node_modules'), join(dir, 'node_modules'), 'dir')
   function phase(cwd, script) {
@@ -75,7 +80,8 @@ try {
   )
   assert.deepEqual(restarted, legacy)
   console.log(
-    'V4.0 disk upgrade, appointments, previous session, app feedback, branch and ledger restart passed',
+    (v44 ? 'V4.4' : 'V4.0') +
+      ' disk upgrade, appointments, previous session, app feedback, branch and ledger restart passed',
   )
 } finally {
   await rm(dir, { recursive: true, force: true })

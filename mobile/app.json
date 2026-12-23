@@ -2,13 +2,13 @@
   "expo": {
     "name": "MediCare+",
     "slug": "medicare-plus",
-    "version": "4.4.0",
+    "version": "4.5.0",
     "orientation": "portrait",
     "scheme": "medicareplus",
     "userInterfaceStyle": "light",
     "android": {
       "package": "vn.medicareplus.mobile",
-      "versionCode": 9,
+      "versionCode": 10,
       "permissions": [
         "POST_NOTIFICATIONS"
       ]

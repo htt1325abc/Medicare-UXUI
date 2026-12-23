@@ -341,6 +341,10 @@ export function Field({
   error,
   inputRef,
   required,
+  autoComplete,
+  onSubmitEditing,
+  returnKeyType,
+  autoCapitalize = 'none',
 }: any) {
   const [hide, set] = useState(!!secret),
     [focus, F] = useState(false)
@@ -381,9 +385,13 @@ export function Field({
           keyboardType={keyboardType}
           placeholderTextColor="#627880"
           autoFocus={autoFocus}
-          autoCapitalize="none"
+          autoCapitalize={autoCapitalize}
+          autoComplete={autoComplete}
+          onSubmitEditing={onSubmitEditing}
+          returnKeyType={returnKeyType}
           style={{
             flex: 1,
+            minWidth: 0,
             color: c.ink,
             minHeight: multi && !compact ? 102 : 50,
             fontFamily: 'Be400',
@@ -397,7 +405,7 @@ export function Field({
         />
         {secret && (
           <IconBtn
-            label="Hiện hoặc ẩn mật khẩu"
+            label={(hide ? 'Hiện ' : 'Ẩn ') + (label || 'mật khẩu').toLowerCase()}
             icon={hide ? Eye : EyeOff}
             onPress={() => set(!hide)}
             bg="transparent"

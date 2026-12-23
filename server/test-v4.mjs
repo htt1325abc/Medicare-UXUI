@@ -306,3 +306,86 @@ test('Independent clinics enforce credentials, scope, lifecycle, schedules, bala
   await assert.rejects(data(local), { status: 401 })
   assert.equal((await data(await loginAH())).appointments.length, 1)
 })
+
+test('V4.5 public registration validates identity and prevents self-assigned staff roles', async () => {
+  const details = {
+    name: 'Hồ sơ thử',
+    email: '  Moi+01@Example.vn ',
+    phone: '0912 311 421',
+    password: 'Example45!',
+  }
+  for (const op of ['teamLogin', 'otp']) await assert.rejects(call(op, { role: 'patient' }), { status: 401 })
+  for (const email of ['abc', 'a@b', 'a..b@mail.vn', 'a@@b.com', 'a b@mail.vn', 'a@.vn', 'a@-a.vn'])
+    await assert.rejects(call('register', { ...details, email }), { status: 400 })
+  for (const role of ['admin', 'doctor'])
+    await assert.rejects(call('register', { ...details, role }), { status: 403 })
+  for (const invalid of [{ phone: 'bad' }, { password: '1234' }, { name: ' ' }])
+    await assert.rejects(call('register', { ...details, ...invalid }), { status: 400 })
+  const created = await call('register', { ...details, info: { level: 'Super admin' } })
+  assert.equal(created.role, 'patient')
+  const mine = await data(created.token)
+  assert.equal(mine.me.email, 'moi+01@example.vn')
+  assert.ok(!mine.me.info.level && !mine.ledger && !mine.staff.length && !mine.patients.length)
+  await assert.rejects(call('tables', { table: 'appointments' }, created.token), { status: 403 })
+  await assert.rejects(call('register', { ...details, email: 'moi+01@example.vn', phone: '' }), {
+    status: 409,
+  })
+  await assert.rejects(call('register', { ...details, email: 'other@example.vn', phone: '0912311421' }), {
+    status: 409,
+  })
+  const byPhone = await call('login', { email: '0912311421', password: details.password, role: 'admin' })
+  assert.equal((await data(byPhone.token)).me.id, mine.me.id)
+  await call('logout', {}, byPhone.token)
+  await assert.rejects(data(byPhone.token), { status: 401 })
+  await call('register', { name: 'Không số', email: 'no-phone@example.vn', password: 'NoPhone45!' })
+})
+test('V4.5 password rotation and single-use recovery revoke sessions across all roles', async () => {
+  for (const [name, role] of [
+    ['mai', 'doctor'],
+    ['hoa', 'patient'],
+    ['desk', 'admin'],
+  ]) {
+    const email = name + '@medicare.test',
+      old = 'Medicare2026!',
+      password = 'Active-v45!',
+      next = 'Recovered-v45!'
+    const first = await login(name),
+      second = await login(name)
+    await assert.rejects(call('password', { old: 'wrong', password }, first), { status: 400 })
+    await assert.rejects(call('makeRecovery', { old: 'wrong' }, first), { status: 400 })
+    const outdated = await call('makeRecovery', { old }, first)
+    await call('password', { old, password }, first)
+    await assert.rejects(data(second), { status: 401 })
+    assert.equal((await data(first)).me.role, role)
+    await assert.rejects(login(name), { status: 400 })
+    const session = await call('login', { email, password })
+    await assert.rejects(call('reset', { email, password: next, ...outdated }), { status: 400 })
+    const replaced = await call('makeRecovery', { old: password }, first)
+    const current = await call('makeRecovery', { old: password }, first)
+    await assert.rejects(call('reset', { email, password: next, ...replaced }), { status: 400 })
+    await assert.rejects(call('reset', { email, password: next }), { status: 400 })
+    await assert.rejects(call('reset', { email: 'admin@medicare.test', password: next, ...current }), {
+      status: 400,
+    })
+    assert.ok(!JSON.stringify(await data(first)).includes('recovery_hash'))
+    const results = await Promise.allSettled(
+      [0, 1].map(() => call('reset', { email, password: next, ...current })),
+    )
+    assert.equal(results.filter((x) => x.status === 'fulfilled').length, 1)
+    await assert.rejects(data(first), { status: 401 })
+    await assert.rejects(data(session.token), { status: 401 })
+    assert.equal((await call('login', { email, password: next })).role, role)
+  }
+})
+test('Only the central super admin can initialize a shared demo patient once', async () => {
+  const b = { old: 'Medicare2026!', password: 'FirstPatient45!' }
+  await assert.rejects(call('initializeSample', b, d), { status: 403 })
+  await assert.rejects(call('initializeSample', { ...b, old: 'wrong' }, a), { status: 400 })
+  await call('initializeSample', b, a)
+  await assert.rejects(data(p), { status: 401 })
+  await assert.rejects(call('initializeSample', b, a), { status: 409 })
+  assert.equal(
+    (await call('login', { email: 'patient@medicare.test', password: b.password })).role,
+    'patient',
+  )
+})

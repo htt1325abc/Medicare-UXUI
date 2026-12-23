@@ -120,6 +120,23 @@ try {
   } finally {
     sockets.forEach((s) => s.terminate())
   }
+  // Exercise HTTP limits on disposable local accounts, never the hosted service.
+  const localRequest = (op, body) =>
+    fetch(base + '/api/' + op, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    })
+  for (let i = 0; i < 6; i++)
+    assert.equal(
+      (await localRequest('login', { email: 'unknown@example.test', password: 'rejected' })).status,
+      400,
+    )
+  assert.equal((await localRequest('login', { email: 'Unknown@example.test' })).status, 429)
+  assert.equal((await localRequest('login', { email: 'another@example.test' })).status, 400)
+  for (let i = 0; i < 10; i++) assert.equal((await localRequest('register', { email: 'bad' })).status, 400)
+  assert.equal((await localRequest('register', { email: 'bad' })).status, 429)
+  console.log('Login failures and registration throttling verified')
   console.log('Persisted draft, queue, results and invitation handover across restarts passed')
 } finally {
   if (child?.exitCode === null) await stop()

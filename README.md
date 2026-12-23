@@ -1,8 +1,17 @@
-# Medicare-UXUI · V4.4
+# Medicare-UXUI · V4.5
 
 **MediCare+** là app đặt lịch và quản lý buổi khám bằng React Native, Expo và TypeScript. Bệnh nhân, bác sĩ và quản trị viên đăng nhập riêng, dùng cùng cơ sở dữ liệu PostgreSQL. Giao diện tiếng Việt dựa trên ba bản xuất Figma của dự án.
 
 [Xem kế hoạch một ngày](PLAN.md) · [Xem kết quả kiểm thử](TESTING.md) · [Xem schema PostgreSQL](server/schema.sql) · [Kế hoạch và mô phỏng V3](docs/PLAN-V3.md)
+
+## V4.5 · Đăng nhập và đăng ký
+
+[Mở MediCare+](https://medicare-uxui.onrender.com) trên điện thoại hoặc máy tính. Mở thẳng đường dẫn này cho mỗi phiên thử. Nếu đã dùng V4.4, tải lại trang hoặc cập nhật APK, rồi đăng nhập lại.
+
+- **Đăng nhập** bằng email hoặc số điện thoại đã lưu và mật khẩu. Hệ thống mở giao diện theo vai trò của tài khoản. DN là cơ sở mặc định. Nhấn **Chọn cơ sở** nếu bạn đăng ký tại nơi khác.
+- **Đăng ký** bằng họ tên, email hợp lệ và mật khẩu từ 8 ký tự. Số điện thoại tùy chọn. Tài khoản mới được mở thẳng vào màn hình bệnh nhân. Ứng dụng kiểm tra định dạng và trùng lặp tại cơ sở, chưa xác minh quyền sở hữu email hay số điện thoại. Chỉ nhập dữ liệu giả.
+- **Nhớ tài khoản** lưu tên đăng nhập và cơ sở trên thiết bị. Mật khẩu không được lưu bởi tính năng này. Bỏ chọn để xóa gợi ý. Đăng xuất khi dùng máy chung.
+- **Mã khôi phục** nằm trong Tài khoản, Cá nhân hoặc Cài đặt tùy vai trò. Nhập mật khẩu hiện tại để tạo mã dự phòng. Lưu mã ở nơi riêng, ứng dụng chỉ hiển thị một lần. Khi quên mật khẩu, chọn đúng cơ sở, nhập email, mã và mật khẩu mới. Đặt lại thành công kết thúc mọi phiên của tài khoản. Mã cũ hết hiệu lực khi tạo mã khác, đổi hoặc đặt lại mật khẩu. Nếu chưa tạo mã hoặc mất mã, cần liên hệ cơ sở để được hỗ trợ. Không có OTP qua email hoặc SMS.
 
 ## Dùng thử V4.1–V4.4
 
@@ -13,7 +22,7 @@
 | **V4.1 · Tiếp nhận QR** | Với lịch đã xác nhận, bệnh nhân chọn **Mã tiếp nhận QR → Tạo mã QR** từ 30 phút trước giờ khám đến cuối ngày. Tại **Tiếp nhận hôm nay → Quét hoặc nhập mã**, quầy quét bằng camera hoặc nhập 10 số, kiểm tra tên, bác sĩ và giờ rồi **Xác nhận cấp số**. Mã dùng một lần, tối đa 5 phút. Tạo lại sẽ thay mã cũ. Cách tra mã MC vẫn dùng được. |
 | **V4.2 · Thu hoàn và chốt ca** | Quản lý vào **Cài đặt → Thanh toán → Sổ thu hoàn và chốt ca** để mở ca và ghi tiền đầu ca. Quay lại **Thanh toán** để thu hoặc hoàn. Khi chốt, nhập tiền kiểm đếm và lý do nếu lệch. Mỗi cơ sở mở một ca tiền mặt tại một thời điểm. Các khoản trực tuyến mô phỏng ghi riêng, không cộng vào tiền mặt. |
 | **V4.3 · Đánh giá lượt khám** | Bệnh nhân vào **Hồ sơ → Kết quả khám**, mở kết quả rồi đánh giá một lần. Quản lý trả lời từ **Đánh giá chưa trả lời**. Bác sĩ xem **Cá nhân → Đánh giá của bệnh nhân**. Chỉ người gửi và quản lý xem được nhận xét tự nhập và phản hồi. Điểm bác sĩ chỉ tính từ lượt đã hoàn thành. |
-| **V4.4 · Nhiều cơ sở** | Super admin tại DN vào **Cài đặt → Quản lý cơ sở → Thêm cơ sở**. Cấp tài khoản quản trị đầu tiên. Mở tab mới, nhập mã mời trên bản nhóm, chọn **Tài khoản riêng → Chọn cơ sở**, đăng nhập, thêm bác sĩ và mở giờ. Đăng ký bệnh nhân tại đúng cơ sở để đặt thử. Tạm ngừng sẽ thu hồi các phiên tại cơ sở đó. |
+| **V4.4 · Nhiều cơ sở** | Super admin tại DN vào **Cài đặt → Quản lý cơ sở → Thêm cơ sở**. Cấp tài khoản quản trị đầu tiên. Mở tab mới, chọn **Chọn cơ sở**, đăng nhập, thêm bác sĩ và mở giờ. Đăng ký bệnh nhân tại đúng cơ sở để đặt thử. Tạm ngừng sẽ thu hồi các phiên tại cơ sở đó. |
 
 Dùng dữ liệu giả. Bệnh nhân mẫu dùng chung tại DN nên mọi người trong nhóm chỉ có thể đánh giá một lần cho cùng lượt mẫu. Để thử độc lập, tạo bệnh nhân riêng và hoàn thành lượt khám mới. Camera trên web cần HTTPS hoặc localhost và quyền của người dùng.
 
@@ -22,7 +31,6 @@ Dùng dữ liệu giả. Bệnh nhân mẫu dùng chung tại DN nên mọi ngư
 - **Bệnh nhân** có thể đặt lịch từ trang chủ, chọn giờ gần nhất và theo dõi phiếu tại quầy. Khi tải lại trang trong cùng tab ở bước chọn giờ hoặc xem lại, ứng dụng kiểm tra lại giờ trước khi cho đặt. Chỉ khôi phục lịch thông thường cho bản thân. Ghi chú chỉ được giữ khi quay lại trong ứng dụng.
 - **Bác sĩ** thấy lượt hiện tại, lọc người đã đến và chuyển thẳng tới mục còn thiếu trước khi ký. Xét nghiệm và tái khám nằm trong phần tùy chọn.
 - **Quản trị** đổi ngày để xem lịch, bác sĩ có ca và yêu cầu chờ duyệt. Quầy tiếp nhận luôn dùng ngày hôm nay. Vào **Bác sĩ → Sửa** để chỉnh thông tin hoặc ảnh.
-- **Bản nhóm** dùng mã mời cho hồ sơ bệnh nhân mẫu. Nhân viên chọn **Tài khoản riêng** và nhập thêm tài khoản, mật khẩu. Phiên nhân viên từ bản cũ cần đăng nhập lại.
 
 ## Một lượt khám trên ba phiên
 
@@ -42,7 +50,7 @@ Dùng dữ liệu giả. Bệnh nhân mẫu dùng chung tại DN nên mọi ngư
 
 ## Dùng chung qua Internet
 
-[Xem hướng dẫn triển khai Render và Supabase](docs/TEAM.md). Bản web cho nhóm dùng mã mời riêng và dữ liệu giả. Các tài khoản và mật khẩu bên dưới dành cho máy cục bộ.
+[Xem hướng dẫn triển khai Render và Supabase](docs/TEAM.md). Bản web cho nhóm cho phép tự đăng ký bệnh nhân với dữ liệu giả. Các tài khoản và mật khẩu bên dưới dành cho máy cục bộ.
 
 ## Mở bản chạy thử
 
@@ -57,7 +65,7 @@ npm start --prefix server
 
 Mở [MediCare+ trên máy này](http://127.0.0.1:4310). Lần sau chỉ cần chạy `npm start --prefix server`. Nếu đã sửa mã giao diện thì xuất lại bản web và tải lại trang.
 
-Tại màn giới thiệu, nhấn **Đăng nhập → Dùng thử theo vai trò** rồi chọn **Bệnh nhân**, **Bác sĩ** hoặc **Quản trị**. Mỗi tab mới mở trực tiếp từ địa chỉ trên có phiên độc lập. Tránh nhân bản tab đã đăng nhập vì trình duyệt có thể sao chép phiên. Tài khoản mới tự đăng ký luôn là bệnh nhân.
+Nhập email và mật khẩu cục bộ tương ứng với vai trò muốn thử. Mỗi tab mới mở trực tiếp từ địa chỉ trên có phiên độc lập. Tránh nhân bản tab đã đăng nhập vì trình duyệt có thể sao chép phiên. Tài khoản mới tự đăng ký luôn là bệnh nhân.
 
 | Vai trò thử | Email | Thao tác đầu tiên |
 |---|---|---|
@@ -65,13 +73,13 @@ Tại màn giới thiệu, nhấn **Đăng nhập → Dùng thử theo vai trò*
 | Bác sĩ | doctor@medicare.test | Lịch hẹn → Chờ xác nhận |
 | Quản trị | admin@medicare.test | Cài đặt → Cơ sở dữ liệu |
 
-Mật khẩu khởi tạo cho dữ liệu mẫu là `Medicare2026!`. Ba nút trải nghiệm dùng thông tin này. Nếu đã đổi mật khẩu, hãy đăng nhập bằng biểu mẫu. Mã khôi phục tài khoản bệnh nhân hiển thị ngay trong bản thử.
+Mật khẩu khởi tạo cho dữ liệu mẫu là `Medicare2026!`. Chỉ dùng mật khẩu này với dữ liệu mẫu cục bộ.
 
 ## Ảnh đại diện bác sĩ
 
 Đăng nhập bằng Super admin hoặc Quản lý. Vào **Bác sĩ → Thêm → Chọn ảnh**, hoặc mở hồ sơ bác sĩ và chọn **Chỉnh sửa → Đổi ảnh**. Dùng **Gỡ ảnh** để chuyển sang chữ viết tắt của tên. **Hoàn tác** trả về ảnh đang lưu. Chọn **Lưu bác sĩ** để áp dụng cho các phiên đang mở.
 
-Ảnh JPG, PNG và WebP tối đa 5 MB và 32 megapixel. Chọn ảnh có khuôn mặt ở giữa vì app cắt vuông theo tâm. Máy chủ chỉ giữ bản JPEG 360 × 360 px trong bảng `doctor_photos` của PostgreSQL. Chỉ dùng ảnh minh họa trong bản thử nhóm. Nhân viên cần mã mời và mật khẩu riêng để đăng nhập.
+Ảnh JPG, PNG và WebP tối đa 5 MB và 32 megapixel. Chọn ảnh có khuôn mặt ở giữa vì app cắt vuông theo tâm. Máy chủ chỉ giữ bản JPEG 360 × 360 px trong bảng `doctor_photos` của PostgreSQL. Chỉ dùng ảnh minh họa trong bản thử nhóm. Nhân viên đăng nhập bằng tài khoản và mật khẩu riêng.
 
 ## Thử trong vài phút
 
@@ -107,7 +115,7 @@ Thời gian do server tính theo giờ Việt Nam. Lịch ngày mai chưa thể 
 
 ## Android và iOS
 
-- **APK nhóm V4.4** dùng máy chủ Render và mã mời. Khi tự dựng bản nhóm, đặt `EXPO_PUBLIC_TEAM_DEMO=1` và `EXPO_PUBLIC_API_URL=https://medicare-uxui.onrender.com` trong môi trường build.
+- **APK V4.5 online** dùng máy chủ Render. Đặt `EXPO_PUBLIC_API_URL=https://medicare-uxui.onrender.com` khi build.
 - **APK cục bộ** dùng trên máy ảo Android x86_64 hoặc thiết bị Android ARM64. Chạy máy chủ trên máy tính trước khi đăng nhập. Máy ảo chuẩn truy cập 10.0.2.2:4310. Với điện thoại Android kết nối USB đã bật gỡ lỗi, chạy `adb reverse tcp:4310 tcp:4310` để chuyển tiếp cổng đến máy tính. Nếu rút cáp, app cần kết nối backend khác.
 - **Tự build** cần JDK 17, Android SDK và máy ảo đang chạy. Từ thư mục mobile chạy `npx expo run:android`. Để tạo bản nội bộ có sẵn JS chạy `npx expo prebuild -p android`, sau đó trong mobile/android chạy `./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a,x86_64`. Đây là bản ký thử, chưa cấu hình khóa phát hành cửa hàng.
 - **iOS** dùng macOS và Xcode, chạy `npx expo run:ios` trong mobile. Chưa kiểm thử trên iOS. Dùng bản build native để gọi video, không dùng Expo Go.
@@ -127,7 +135,7 @@ PGlite mặc định lưu tại server/data, một tiến trình server cho mỗ
 
 ## Phạm vi sử dụng
 
-Chỉ dùng với dữ liệu giả. Mặc định server chỉ lắng nghe trên 127.0.0.1. Bản thử hỗ trợ HTTP cục bộ, có sẵn tài khoản truy cập nhanh, OTP mô phỏng và thanh toán giả lập. Giữ server cục bộ trong mạng riêng. Chỉ dùng cấu hình bản nhóm khi triển khai lên Internet. Chưa tích hợp gửi SMS, thu tiền thật, ký số, chống lạm dụng hoặc kiểm định hệ thống y tế.
+Chỉ dùng với dữ liệu giả. Mặc định server chỉ lắng nghe trên 127.0.0.1. Bản thử hỗ trợ HTTP cục bộ và thanh toán giả lập. Giữ server cục bộ trong mạng riêng. Chỉ dùng cấu hình bản nhóm khi triển khai lên Internet. Chưa tích hợp gửi SMS, thu tiền thật, ký số hoặc kiểm định hệ thống y tế.
 
 Trợ lý dùng TextRank để chọn tối đa ba câu có sẵn. Bác sĩ duyệt trước khi dùng. Không gửi hồ sơ sang API AI, không tạo chẩn đoán hay chỉ định điều trị. Nhắc thuốc dùng thông báo cục bộ nếu hệ điều hành cấp quyền. Thông báo quản trị nằm trong hộp thư ứng dụng. Video WebRTC cần hai bên cùng mở cuộc gọi trong hội thoại đã có tin nhắn, có quyền camera và micro trên mạng hỗ trợ kết nối trực tiếp. Chưa cấu hình TURN. Dữ liệu bệnh viện và danh bạ là dữ liệu minh họa.
 

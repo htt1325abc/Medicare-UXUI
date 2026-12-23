@@ -1,6 +1,6 @@
 import { one, rows, digest, initBranch, selectSchema, registry } from './db.mjs'
 
-export const tokenSite = (token) => Number(/^(?:staff\.)?site(\d+)\./.exec(token)?.[1] || 1)
+export const tokenSite = (token) => Number(/^site(\d+)\./.exec(token)?.[1] || 1)
 export const listSites = (all = false) =>
   rows(
     'select id,code,name,address,active,version from ' +

@@ -182,3 +182,6 @@ ALTER TABLE ledger ENABLE ROW LEVEL SECURITY;
 ALTER TABLE reviews ADD COLUMN IF NOT EXISTS appointment int REFERENCES appointments;
 ALTER TABLE reviews ADD COLUMN IF NOT EXISTS tag text NOT NULL DEFAULT '';
 CREATE UNIQUE INDEX IF NOT EXISTS review_per_visit ON reviews(appointment) WHERE appointment IS NOT NULL;
+
+-- Only a one-time recovery key fingerprint is stored. Never include it in profile projections.
+ALTER TABLE accounts ADD COLUMN IF NOT EXISTS recovery_hash text;

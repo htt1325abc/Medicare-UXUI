@@ -2,13 +2,13 @@ import { tokenSite, chooseSite, manageSite, listSites } from './sites.mjs'
 import { feedbackData, reviewAction, tags } from './reviews.mjs'
 import { ledgerData, shiftCash, recordPayment, exportLedger } from './ledger.mjs'
 import { arrival } from './arrival.mjs'
-import { team, invited, sessionHash as hash } from './hosting.mjs'
+import { team, sessionHash as hash } from './hosting.mjs'
 import { records, saveDraft, closeDraft, publish } from './records.mjs'
 import { closed, offered, shiftData, advanceOffers, ensureFree, shiftAction } from './shifts.mjs'
 import { aftercare, reminders, validateFollow, dateRange } from './aftercare.mjs'
 import { changeQueue, readQueue } from './queue.mjs'
-import { rows, one, digest, verify, today, clock, schedule, ensureRooms } from './db.mjs'
-import { randomBytes, randomInt } from 'node:crypto'
+import { rows, one, digest, today, clock, schedule, ensureRooms } from './db.mjs'
+import { authenticate, changeAccess, phoneValue } from './access.mjs'
 import { saveDoctorPhoto } from './doctor-photo.mjs'
 export const check = (ok, message = 'Bạn không có quyền thực hiện thao tác này.', code = 403) => {
   if (!ok) throw Object.assign(new Error(message), { status: code })
@@ -24,7 +24,6 @@ const need = (s, n) => {
 }
 const email = (s) => need(s).toLowerCase()
 const demo = team || !process.env.DATABASE_URL || process.env.SEED_DEMO === '1'
-const resets = new Map()
 const level = (u) => u.info.level
 const isSuper = (u) => u.role === 'admin' && level(u) === 'Super admin'
 const notify = (owner, title, body, id = null) =>
@@ -41,15 +40,6 @@ const allowPatient = async (u, id) =>
     id,
     u.id,
   ))
-async function issue(u, site) {
-  // Old shared staff sessions were issued without a password. Keep patient sessions valid.
-  const token =
-    (team && u.role !== 'patient' ? 'staff.' : '') +
-    (site.id === 1 ? '' : 'site' + site.id + '.') +
-    randomBytes(32).toString('hex')
-  await rows('insert into sessions(token,owner) values($1,$2)', hash(token), u.id)
-  return { token, role: u.role }
-}
 const userFields = 'id,role,name,email,phone,info,active'
 export async function identify(token) {
   const site = await chooseSite(tokenSite(token), check, true)
@@ -59,11 +49,7 @@ export async function identify(token) {
       ' from accounts where active and id=(select owner from sessions where token=$1 and expires>now())',
     hash(token),
   )
-  check(
-    u && (!team || u.role === 'patient' || token.startsWith('staff.')),
-    'Phiên đăng nhập đã hết. Hãy đăng nhập lại.',
-    401,
-  )
+  check(u, 'Phiên đăng nhập đã hết. Hãy đăng nhập lại.', 401)
   return { ...u, site }
 }
 const price = (u) => u.role !== 'admin' || level(u) !== 'Lễ tân'
@@ -245,80 +231,10 @@ function extract(blocks) {
     .map(({ i }) => lines[i])
 }
 export async function service(op, b = {}, token = '') {
-  const auth = ['teamLogin', 'login', 'register', 'otp', 'reset']
-  if (team && ['teamLogin', 'login', 'register', 'siteDirectory'].includes(op))
-    check(invited(b.invite), 'Mã mời nhóm chưa đúng.', 403)
   if (op === 'siteDirectory') return { sites: await listSites() }
-  const site = auth.includes(op) ? await chooseSite(b.site, check) : null
-  if (team) {
-    if (['otp', 'reset'].includes(op))
-      check(false, 'Khôi phục mật khẩu thử nghiệm đã tắt trên bản nhóm.', 403)
-    if (op === 'teamLogin') {
-      check(site.id === 1)
-      check(b.role === 'patient', 'Nhân viên cần đăng nhập bằng tài khoản riêng.', 403)
-      const u = await one(
-        'select id,role from accounts where email=$1 and role=$2 and active',
-        b.role + '@medicare.test',
-        b.role,
-      )
-      check(u, 'Tài khoản mẫu không khả dụng.', 409)
-      return issue(u, site)
-    }
-  }
-  if (op === 'login') {
-    const u = await one(
-      "select * from accounts where (email=$1 or (phone<>'' and phone=$1)) and active",
-      email(b.email),
-    )
-    check(
-      u && verify(str(b.password), u.password),
-      'Thông tin đăng nhập không đúng hoặc tài khoản bị khóa.',
-      400,
-    )
-    return issue(u, site)
-  }
-  if (op === 'register') {
-    check(demo, 'Chỉ cho phép đăng ký trên máy chủ thử nghiệm.', 403)
-    check(
-      /^.+@.+\..+$/.test(email(b.email)) && str(b.password).length >= 8,
-      'Kiểm tra email và mật khẩu từ 8 ký tự.',
-      400,
-    )
-    const u = await one(
-      "insert into accounts(name,email,phone,role,password) values($1,$2,$3,'patient',$4) returning id,role",
-      need(b.name, 80),
-      email(b.email),
-      str(b.phone, 16),
-      digest(str(b.password)),
-    )
-    return issue(u, site)
-  }
-  if (op === 'otp') {
-    check(demo, 'Máy chủ chưa cấu hình dịch vụ gửi mã.', 503)
-    const u = await one(
-      "select id from accounts where (email=$1 or (phone<>'' and phone=$1)) and role='patient' and active",
-      email(b.email),
-    )
-    check(u, 'Chỉ hỗ trợ khôi phục tài khoản bệnh nhân thử nghiệm.', 400)
-    const code = String(randomInt(100000, 1000000))
-    resets.set(site.id + '-' + site.version + '-' + email(b.email), {
-      id: u.id,
-      code,
-      end: Date.now() + 300000,
-    })
-    return { code }
-  }
-  if (op === 'reset') {
-    const v = resets.get(site.id + '-' + site.version + '-' + email(b.email))
-    resets.delete(site.id + '-' + site.version + '-' + email(b.email))
-    check(
-      v && v.end > Date.now() && v.code === b.code && str(b.password).length >= 8,
-      'Mã không hợp lệ. Hãy yêu cầu mã mới.',
-      400,
-    )
-    await rows('update accounts set password=$1 where id=$2', digest(str(b.password)), v.id)
-    await rows('delete from sessions where owner=$1', v.id)
-    return {}
+  if (['login', 'register', 'reset'].includes(op)) {
+    const site = await chooseSite(b.site, check)
+    return authenticate(op, b, site, check)
   }
   const u = await identify(token)
   if (['createSite', 'editSite', 'toggleSite'].includes(op)) return manageSite(op, b, u, check)
@@ -414,27 +330,13 @@ export async function service(op, b = {}, token = '') {
     await rows('delete from sessions where token=$1', hash(token))
     return {}
   }
-  if (op === 'password') {
-    check(
-      !team || u.site.id !== 1 || !u.email.endsWith('@medicare.test'),
-      'Tài khoản mẫu dùng mã mời nhóm.',
-      403,
-    )
-    const old = await one('select password from accounts where id=$1', u.id)
-    check(
-      verify(str(b.old), old.password) && str(b.password).length >= 8,
-      'Sai mật khẩu cũ hoặc mật khẩu mới quá ngắn.',
-      400,
-    )
-    await rows('update accounts set password=$1 where id=$2', digest(str(b.password)), u.id)
-    await rows('delete from sessions where owner=$1 and token<>$2', u.id, hash(token))
-    return {}
-  }
+  if (['password', 'makeRecovery', 'initializeSample'].includes(op))
+    return changeAccess(op, b, u, token, check)
   if (op === 'profile') {
     await rows(
       'update accounts set name=$1,phone=$2,info=info||$3::jsonb where id=$4',
       need(b.name, 80),
-      str(b.phone, 16),
+      phoneValue(b.phone, check),
       JSON.stringify({
         dob: str(b.dob),
         gender: str(b.gender),
@@ -751,7 +653,7 @@ export async function service(op, b = {}, token = '') {
     const a = await one(
       "insert into accounts(role,email,phone,name,password) values('doctor',$1,$2,$3,$4) returning id",
       email(b.email),
-      str(b.phone),
+      phoneValue(b.phone, check),
       need(b.name),
       digest(str(b.password)),
     )

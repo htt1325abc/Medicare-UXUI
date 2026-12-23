@@ -19,41 +19,33 @@ import {
   useValidation,
 } from './ui'
 
-export function SitePicker({
-  site,
-  choose,
-  invite,
-}: {
-  site: Row
-  choose: (s: Row) => void
-  invite: string
-}) {
+export function SitePicker({ site, choose }: { site: Row; choose: (s: Row) => void }) {
   const { run } = useApp()
   const [options, setOptions] = useState<Row[]>()
   return (
     <View style={{ gap: 10 }}>
       <Hit
-        style={[row, { borderRadius: 16, padding: 14, backgroundColor: c.light }]}
+        style={[row, { minHeight: 46, paddingVertical: 6, gap: 7 }]}
         accessibilityState={{ expanded: !!options }}
         onPress={async () => {
           if (options) {
             setOptions(undefined)
             return
           }
-          const r = await run('siteDirectory', { invite: invite.trim() })
+          const r = await run('siteDirectory')
           if (r) setOptions(r.sites)
         }}
       >
-        <Building2 size={22} color={c.blue} />
+        <Building2 size={17} color={c.blue} />
         <View style={flex}>
-          <T s={12} w={600} color={c.blue}>
-            Chọn cơ sở
-          </T>
-          <T w={600}>
+          <T s={14} w={600} color={c.blue}>
             {site.name} · {site.code}
           </T>
         </View>
-        <ChevronDown color={c.blue} size={18} />
+        <T s={12} w={600} color={c.muted}>
+          Chọn cơ sở
+        </T>
+        <ChevronDown color={c.blue} size={15} />
       </Hit>
       {options?.map((x) => (
         <Hit

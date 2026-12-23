@@ -1,4 +1,20 @@
-# Kiểm thử MediCare+ V4.4 · 23/12/2026
+# Kiểm thử MediCare+ V4.5 · 23/12/2026
+
+Node 24.20.0, Chrome, PGlite và PostgreSQL 16.16. Các ca thay đổi mật khẩu, kiểm thử giới hạn, phục hồi tài khoản và đăng ký đều chạy trên cơ sở dữ liệu tạm.
+
+| Lệnh từ thư mục gốc | Kết quả |
+| --- | --- |
+| `npm test --prefix server` | 25/25 nhóm đạt. Kiểm tra email, số điện thoại, trùng danh tính, chặn tự cấp quyền, đổi mật khẩu cả ba vai trò, cấp lại và thu hồi mã dự phòng, dùng hai lần đồng thời, đăng xuất thiết bị khác và cấp mật khẩu ban đầu cho bệnh nhân mẫu. |
+| `npm run test:pg --prefix server` | 8/8 nhóm đạt trên PostgreSQL 16.16 độc lập, chạy bằng tài khoản thường với initdb và pg_ctl trong PATH. |
+| `npm run test:restart --prefix server` | Đạt. Xác nhận giới hạn đăng nhập sai và đăng ký qua HTTP, WebSocket theo cơ sở và phục hồi dữ liệu sau khởi động lại. |
+| `npm run test:upgrade --prefix server` và `npm run test:upgrade --prefix server -- --v44` | Đạt từ cả V4.0 và V4.4 trên PGlite tạm. Kiểm tra dữ liệu, phiên cục bộ cũ, ca và đánh giá. Cần hai commit fbbc4dd và fe3f880. Phiên online trước V4.5 buộc phải đăng nhập lại. |
+| `npm run check --prefix mobile`, `npm test --prefix mobile`, `npm run export --prefix mobile` | TypeScript và xuất web thành công, 9/9 bài kiểm tra ứng dụng đạt. |
+| `npm run test:web --prefix server -- --access` | Đạt trên Chrome. Ba vai trò đăng nhập trực tiếp. Bác sĩ và quản trị đổi mật khẩu rồi đăng nhập lại. Đăng ký bệnh nhân, lỗi nhập liệu, mã dự phòng, đặt lại, đăng nhập bằng điện thoại, phím Enter, nhớ tài khoản, tải lại trang và đăng xuất. Kiểm tra chiều rộng 320, 360, 390 và 1280 px. |
+| `npm run test:web --prefix server` và 7 tùy chọn cũ trong phần V4.4 | Cả 8 kịch bản hồi quy đạt với màn hình mới, gồm 3 vai trò và chữ lớn, đặt lịch, ảnh, tiếp nhận QR, sổ quầy, đánh giá, nhiều cơ sở. |
+
+Sau khi triển khai, dùng [bài kiểm tra online](docs/TEAM.md#kiểm-tra-sau-triển-khai) để kiểm tra phiên bản, quyền, dữ liệu dùng chung, việc từ chối luồng đăng nhập cũ và kết nối WSS. Không lưu mật khẩu thật trong mã nguồn hay phần chụp màn hình.
+
+## Lịch sử kiểm thử MediCare+ V4.4 · 23/12/2026
 
 [Tiêu chí nghiệm thu V4.1 đến V4.4](docs/PLAN-V4.md) · [Hướng dẫn dùng thử](README.md)
 
@@ -28,7 +44,7 @@ Chạy `npm run test:web --prefix server` riêng, sau đó thêm từng đối s
 
 ## Kiểm tra sau phát hành
 
-Dùng `npm run test:team --prefix server` với TEAM_URL, TEAM_CODE, DOCTOR_PASSWORD và ADMIN_PASSWORD được cấp riêng. Kiểm tra HTTPS, WSS, phiên bản web, mã mời, cơ sở gốc, lịch dùng chung, quyền xem đánh giá và sổ quầy. Không đưa thông tin đăng nhập vào Git. Thử máy thật riêng cho camera, quyền truy cập và thao tác khi mất mạng.
+Với V4.4, dùng `npm run test:team --prefix server` với TEAM_URL, TEAM_CODE, DOCTOR_PASSWORD và ADMIN_PASSWORD được cấp riêng. Kiểm tra HTTPS, WSS, phiên bản web, mã mời, cơ sở gốc, lịch dùng chung, quyền xem đánh giá và sổ quầy. Không đưa thông tin đăng nhập vào Git. Thử máy thật riêng cho camera, quyền truy cập và thao tác khi mất mạng.
 
 ## Kiểm thử MediCare+ V4.0 · 23/12/2026
 

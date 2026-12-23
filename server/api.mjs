@@ -1,3 +1,4 @@
+import { accessLimits } from './access.mjs'
 import { team } from './hosting.mjs'
 import { advanceOffers } from './shifts.mjs'
 import express from 'express'
@@ -28,24 +29,6 @@ if (team) {
     })
     next()
   })
-  const attempts = new Map()
-  setInterval(() => attempts.clear(), 60000).unref()
-  app.use(
-    [
-      '/api/login',
-      '/api/teamLogin',
-      '/api/register',
-      '/api/siteDirectory',
-      '/api/previewPass',
-      '/api/acceptPass',
-    ],
-    (req, res, next) => {
-      const n = (attempts.get(req.ip) || 0) + 1
-      if (n > 40) return res.status(429).json({ error: 'Hãy thử lại sau một phút.' })
-      attempts.set(req.ip, n)
-      next()
-    },
-  )
 }
 app.get('/healthz', async (req, res) => {
   try {
@@ -79,7 +62,8 @@ app.use('/api', express.json({ limit: '3mb' }))
 app.use((err, req, res, next) =>
   res.status(err.status === 413 ? 413 : 400).json({ error: 'Dữ liệu không hợp lệ.' }),
 )
-app.post('/api/:op', async (req, res) => {
+const limitAccess = accessLimits()
+app.post('/api/:op', limitAccess, async (req, res) => {
   try {
     const op = req.params.op
     const token = req.get('authorization')?.replace(/^Bearer /, '') || ''
@@ -97,9 +81,9 @@ app.post('/api/:op', async (req, res) => {
         'previewPass',
         'issuePass',
         'login',
-        'teamLogin',
+        'makeRecovery',
         'logout',
-        'otp',
+        'reset',
       ].includes(op)
     ) {
       refreshSite(tokenSite(token))

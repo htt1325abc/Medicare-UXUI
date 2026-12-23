@@ -2,8 +2,8 @@
 import { strict as assert } from 'node:assert'
 import { once } from 'node:events'
 import WebSocket from 'ws'
-const { TEAM_URL, TEAM_CODE } = process.env
-if (!TEAM_URL || !TEAM_CODE) throw Error('Specify TEAM_URL and TEAM_CODE')
+const { TEAM_URL } = process.env
+if (!TEAM_URL) throw Error('Specify TEAM_URL')
 const { origin } = new URL(TEAM_URL)
 assert.ok(origin.startsWith('https://'))
 const call = async (op, body = {}, token = '', expected = 200, from = origin) => {
@@ -25,27 +25,19 @@ try {
   const entry = html.match(/src="(\/_expo\/static\/js\/web\/(?:index|entry)-[^"]+)"/)?.[1]
   assert.ok(entry)
   const js = await (await fetch(origin + entry)).text()
-  assert.ok(js.includes('teamLogin') && !js.includes(TEAM_CODE))
+  assert.ok(!js.includes('teamLogin') && js.includes('makeRecovery'))
   assert.ok(js.includes('createSite'))
-  await call('siteDirectory', {}, '', 403)
-  const directory = await call('siteDirectory', { invite: TEAM_CODE })
+  const directory = await call('siteDirectory')
   assert.ok(directory.sites.every((s) => s.active) && directory.sites.some((s) => s.code === 'DN'))
-  const login = { email: 'admin@medicare.test', password: 'Medicare2026!' }
-  await call('login', login, '', 403)
-  await call('teamLogin', { role: 'admin', invite: 'invalid' }, '', 403)
-  await call('register', { email: 'rejected@example.test' }, '', 403)
-  await call('otp', login, '', 403)
-  await call('teamLogin', { role: 'admin', invite: TEAM_CODE }, '', 403, 'https://example.invalid')
-  for (const role of ['admin', 'doctor']) await call('teamLogin', { role, invite: TEAM_CODE }, '', 403)
+  await call('teamLogin', { role: 'patient' }, '', 401)
+  await call('register', { email: 'invalid' }, '', 400)
+  await call('otp', {}, '', 401)
+  await call('login', {}, '', 403, 'https://example.invalid')
   const snapshots = []
   for (const role of ['patient', 'doctor', 'admin']) {
     const password = process.env[role.toUpperCase() + '_PASSWORD']
-    if (role !== 'patient' && !password)
-      throw Error('Set DOCTOR_PASSWORD and ADMIN_PASSWORD to test staff access')
-    const result =
-      role === 'patient'
-        ? await call('teamLogin', { role, invite: TEAM_CODE })
-        : await call('login', { email: role + '@medicare.test', password, invite: TEAM_CODE })
+    if (!password) throw Error('Set PATIENT_PASSWORD, DOCTOR_PASSWORD and ADMIN_PASSWORD')
+    const result = await call('login', { email: role + '@medicare.test', password })
     tokens.push(result.token)
     const data = await call('data', {}, result.token)
     assert.equal(data.me.role, role)
@@ -74,7 +66,7 @@ try {
   const pong = once(ws, 'pong', { signal: AbortSignal.timeout(8000) })
   ws.ping()
   await pong
-  console.log('HTTPS, WSS, team access gate, role permissions and shared appointments passed')
+  console.log('HTTPS, WSS, direct logins, role permissions and shared appointments passed')
 } finally {
   ws?.close()
   for (const token of tokens) await call('logout', {}, token)

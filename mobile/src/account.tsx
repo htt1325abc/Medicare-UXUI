@@ -67,6 +67,7 @@ export function Account() {
     [text, Z] = useState(''),
     [stars, F] = useState(5),
     [faq, Q] = useState(-1)
+  const [key, setKey] = useState('')
   const mine = byId(d.doctors, u.id)
   const menu = (title: string, icon: any, screen: string, sub?: string) => (
     <Menu title={title} sub={sub} icon={icon} onPress={() => go(screen)} />
@@ -118,8 +119,8 @@ export function Account() {
           {doctor && (
             <Menu title="Lịch làm việc" icon={CalendarClock} onPress={() => go('schedule', { id: u.id })} />
           )}
-          {(!d.team || u.site.id !== 1 || !u.email.endsWith('@medicare.test')) &&
-            menu('Đổi mật khẩu', LockKeyhole, 'password')}
+          {menu('Đổi mật khẩu', LockKeyhole, 'password')}
+          {menu('Mã khôi phục', ShieldCheck, 'recovery')}
           {menu('Thông báo', Bell, 'notices')}
           {patient && menu('Ngôn ngữ và quyền riêng tư', Languages, 'privacy', 'Tiếng Việt')}
         </Card>
@@ -170,11 +171,58 @@ export function Account() {
         </Card>
       </Page>
     )
+  if (s === 'recovery')
+    return (
+      <Page title="Mã khôi phục">
+        <Card>
+          <ShieldCheck size={32} color={c.blue} />
+          <T s={20} w={700}>
+            {key ? 'Lưu mã ở nơi an toàn' : 'Dự phòng khi quên mật khẩu'}
+          </T>
+          {key ? (
+            <>
+              <T selectable w={700} color={c.blue} s={17}>
+                {key}
+              </T>
+              <Muted>Mã chỉ hiện tại đây và dùng được một lần. Không chia sẻ mã này với người khác.</Muted>
+              <Btn onPress={back}>Tôi đã lưu mã</Btn>
+            </>
+          ) : (
+            <>
+              <T>
+                Dùng mã này cùng email để đặt lại mật khẩu tại {u.site.name}. Khi tạo mã mới hoặc đổi mật
+                khẩu, mã cũ sẽ hết hiệu lực.
+              </T>
+              <Field
+                label="Mật khẩu hiện tại"
+                secret
+                value={old}
+                onChange={O}
+                autoComplete="current-password"
+              />
+              <Btn
+                disabled={!old}
+                onPress={async () => {
+                  const r = await run('makeRecovery', { old })
+                  if (r) {
+                    O('')
+                    setKey(r.recovery)
+                  }
+                }}
+              >
+                Tạo mã khôi phục
+              </Btn>
+            </>
+          )}
+        </Card>
+      </Page>
+    )
   if (s === 'password')
     return (
       <Page title="Đổi mật khẩu">
         <Card>
           <Field label="Mật khẩu hiện tại" value={old} onChange={O} secret />
+          <Muted>Đổi mật khẩu sẽ đăng xuất các thiết bị khác và hủy mã khôi phục cũ.</Muted>
           <Field label="Mật khẩu mới" value={pass} onChange={W} secret placeholder="Từ 8 ký tự" />
           <Field label="Xác nhận mật khẩu" value={again} onChange={B} secret />
           <Btn

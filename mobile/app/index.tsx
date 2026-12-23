@@ -139,7 +139,7 @@ function App() {
   const [loaded, error] = useFonts(fonts)
   const [token, setToken] = useState<string | null>(null),
     [stack, setStack] = useState<{ name: string; p: Row; memory: Row }[]>([
-      { name: 'start', p: {}, memory: {} },
+      { name: 'login', p: {}, memory: {} },
     ])
   const [busy, B] = useState(false),
     [note, N] = useState('')
@@ -179,6 +179,7 @@ function App() {
     refetchInterval: 10000,
   })
   const enter = async (key: string) => {
+    N('')
     if (Platform.OS === 'web') sessionStorage.removeItem('booking')
     confirmDiscard(false)
     client.clear()
@@ -186,7 +187,6 @@ function App() {
     setToken(key)
     tab(key ? 'home' : 'login')
     await save('session', key)
-    await save('seen', '1')
   }
   const logout = async () => {
     const prev = token
@@ -238,18 +238,10 @@ function App() {
     else tab(token ? 'home' : 'login')
   }
   useEffect(() => {
-    Promise.all([load('session'), load('seen')])
-      .then(([v, seen]) => {
+    load('session')
+      .then((v) => {
         setToken(v || '')
-        tab(
-          v
-            ? Platform.OS === 'web' && sessionStorage.getItem('booking')
-              ? 'resume'
-              : 'home'
-            : seen
-              ? 'login'
-              : 'start',
-        )
+        tab(v ? (Platform.OS === 'web' && sessionStorage.getItem('booking') ? 'resume' : 'home') : 'login')
       })
       .catch(() => setToken(''))
   }, [])
@@ -306,7 +298,7 @@ function App() {
   }, [err])
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (stack.length === 1 && ['home', 'login', 'start'].includes(screen)) return false
+      if (stack.length === 1 && ['home', 'login'].includes(screen)) return false
       back()
       return true
     })
@@ -357,8 +349,7 @@ function App() {
   }, [screen, reduceMotion])
   const nav = tabs[data?.me.role || 'patient']
   const root = !!data && nav.some((x) => x[0] === screen)
-  const dark =
-    screen === 'doctor' || (!token && ['login', 'start', 'intro1', 'intro2', 'intro3'].includes(screen))
+  const dark = screen === 'doctor'
   return (
     <Context.Provider
       value={{
@@ -379,7 +370,14 @@ function App() {
       }}
     >
       <View style={{ flex: 1, alignItems: 'center', backgroundColor: '#E1EEED' }}>
-        <View style={{ flex: 1, width: '100%', maxWidth: 520, backgroundColor: c.bg }}>
+        <View
+          style={{
+            flex: 1,
+            width: '100%',
+            maxWidth: token ? 520 : undefined,
+            backgroundColor: token ? c.bg : 'transparent',
+          }}
+        >
           <StatusBar barStyle={dark ? 'light-content' : 'dark-content'} />
           <Animated.View style={[flex, { opacity: fade }]} key={screen + stack.length}>
             {(!loaded && !error) || token === null || (token && (!data || screen === 'resume')) ? (

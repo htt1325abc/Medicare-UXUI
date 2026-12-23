@@ -39,7 +39,10 @@ const shot = async (p, name) => {
       page.setDefaultTimeout(15000)
       page.on('pageerror', (e) => errors.push(e.message))
       await page.goto(base)
-      for (const label of ['Đăng nhập', 'Dùng thử theo vai trò', role]) await click(page, label)
+      const user = { 'Bệnh nhân': 'patient', 'Bác sĩ': 'doctor', 'Quản trị': 'admin' }[role]
+      await page.getByLabel('Số điện thoại hoặc email', { exact: true }).fill(user + '@medicare.test')
+      await page.getByLabel('Mật khẩu', { exact: true }).fill('Medicare2026!')
+      await click(page, 'Đăng nhập')
       return page
     }
     const [p, d, a] = await Promise.all([
@@ -47,6 +50,105 @@ const shot = async (p, name) => {
       session(360, 'Bác sĩ'),
       session(430, 'Quản trị'),
     ])
+    if (process.argv.includes('--access')) {
+      await Promise.all([see(p, 'Tất cả lịch hẹn'), see(d, 'Hàng chờ hôm nay'), see(a, 'Tổng quan')])
+      for (const [staff, tab, user, home] of [
+        [d, 'Cá nhân', 'doctor', 'Hàng chờ hôm nay'],
+        [a, 'Cài đặt', 'admin', 'Tổng quan'],
+      ]) {
+        const fill = (label, value) => staff.getByLabel(label, { exact: true }).fill(value)
+        await click(staff, tab)
+        await see(staff, 'Mã khôi phục')
+        await click(staff, 'Đổi mật khẩu')
+        await fill('Mật khẩu hiện tại', 'Medicare2026!')
+        await fill('Mật khẩu mới', 'StaffNext45!')
+        await fill('Xác nhận mật khẩu', 'StaffNext45!')
+        await click(staff, 'Cập nhật mật khẩu')
+        await click(staff, 'Đăng xuất')
+        await staff.getByRole('button', { name: 'Đăng xuất', exact: true }).click()
+        await fill('Số điện thoại hoặc email', user + '@medicare.test')
+        await fill('Mật khẩu', 'StaffNext45!')
+        await click(staff, 'Đăng nhập')
+        await see(staff, home)
+      }
+      const page = await b.newPage({ viewport: { width: 390, height: 844 } })
+      page.setDefaultTimeout(10000)
+      pages.push(page)
+      page.on('pageerror', (e) => errors.push(e.message))
+      const fill = (label, v) => page.getByLabel(label, { exact: true }).fill(v)
+      const button = (label) => page.getByRole('button', { name: label, exact: true }).click()
+      const fit = async () =>
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+      await page.goto(base)
+      await see(page, 'Đăng nhập')
+      await see(page, 'Bệnh viện Đà Nẵng · DN')
+      assert.equal(await page.getByText(/mã mời|Dùng thử theo vai trò|Bệnh nhân mẫu/i).count(), 0)
+      for (const width of [320, 360, 1280, 390]) {
+        await page.setViewportSize({ width, height: width === 320 ? 665 : 844 })
+        await shot(page, 'login-' + width)
+        await fit()
+      }
+      await click(page, 'Đăng nhập')
+      await see(page, 'Nhập mật khẩu.')
+      await fill('Số điện thoại hoặc email', 'wrong@example.test')
+      await fill('Mật khẩu', 'bad-pass')
+      await click(page, 'Đăng nhập')
+      await see(page, /Thông tin đăng nhập chưa đúng/)
+      await fill('Số điện thoại hoặc email', '')
+      await click(page, 'Đăng ký')
+      await shot(page, 'register')
+      await fill('Họ và tên', 'Ngọc Anh')
+      await fill('Email', 'a@@invalid.vn')
+      await fill('Mật khẩu', 'Example45!')
+      await fill('Nhập lại mật khẩu', 'Example44!')
+      await click(page, 'Đăng ký')
+      await see(page, 'Hai mật khẩu chưa khớp.')
+      await see(page, /Nhập email hợp lệ/)
+      await fit()
+      await fill('Email', 'NGOC@example.test')
+      await fill('Số điện thoại (tùy chọn)', '0912 111 225')
+      await fill('Nhập lại mật khẩu', 'Example45!')
+      await click(page, 'Đăng ký')
+      await see(page, 'Đặt lịch khám')
+      await click(page, 'Tài khoản')
+      await click(page, 'Mã khôi phục')
+      await fill('Mật khẩu hiện tại', 'Example45!')
+      await click(page, 'Tạo mã khôi phục')
+      const recovery = await find(page, /^[A-F0-9]{8}(-[A-F0-9]{8}){3}$/).innerText()
+      await click(page, 'Tôi đã lưu mã')
+      await click(page, 'Đăng xuất')
+      await button('Đăng xuất')
+      await click(page, 'Quên mật khẩu?')
+      await shot(page, 'forgot')
+      await fill('Email', 'ngoc@example.test')
+      await fill('Mã khôi phục', recovery)
+      await fill('Mật khẩu mới', 'Changed45!')
+      await fill('Nhập lại mật khẩu', 'Changed45!')
+      await click(page, 'Lưu mật khẩu mới')
+      await see(page, 'Đã đổi mật khẩu. Hãy đăng nhập lại.')
+      await fill('Số điện thoại hoặc email', '0912111225')
+      await click(page, 'Nhớ tài khoản')
+      await fill('Mật khẩu', 'Changed45!')
+      await page.getByLabel('Mật khẩu', { exact: true }).press('Enter')
+      await see(page, 'Đặt lịch khám')
+      await page.reload()
+      await see(page, 'Đặt lịch khám')
+      await click(page, 'Tài khoản')
+      await click(page, 'Đăng xuất')
+      await button('Đăng xuất')
+      await page.waitForFunction(() =>
+        [...document.querySelectorAll('input')].some((input) => input.value === '0912111225'),
+      )
+      assert.ok(
+        await page.evaluate(() => !JSON.stringify([sessionStorage, localStorage]).includes('Changed45!')),
+      )
+      assert.equal(await page.getByLabel('Mật khẩu', { exact: true }).inputValue(), '')
+      assert.deepEqual(errors, [])
+      console.log(
+        'V4.5 direct sign-in, 3 roles, form errors, registration, one-time recovery, phone, remembered login and logout passed',
+      )
+      return
+    }
     if (process.argv.includes('--sites')) {
       const branch = async () => {
         const page = await b.newPage({ viewport: { width: 360, height: 820 } })
@@ -54,7 +156,7 @@ const shot = async (p, name) => {
         pages.push(page)
         page.setDefaultTimeout(12000)
         await page.goto(base)
-        await click(page, 'Đăng nhập')
+        await see(page, 'Đăng nhập')
         return page
       }
       const fill = async (page, fields) => {
@@ -106,7 +208,6 @@ const shot = async (p, name) => {
         ['Nhập lại mật khẩu', 'NewPatient!'],
       ])
       await click(patient, 'Đăng ký')
-      await click(patient, 'Khám phá MediCare+')
       await see(patient, 'BS. Lê An')
       await shot(patient, 'sites-patient')
       await click(patient, '08:00')
@@ -315,7 +416,6 @@ const shot = async (p, name) => {
       pages.push(fresh)
       fresh.setDefaultTimeout(10000)
       await fresh.goto(base)
-      await click(fresh, 'Đăng nhập')
       await click(fresh, 'Đăng ký')
       for (const [label, value] of [
         ['Họ và tên', 'Ngọc Anh'],
@@ -325,7 +425,6 @@ const shot = async (p, name) => {
       ])
         await fresh.getByLabel(label, { exact: true }).fill(value)
       await click(fresh, 'Đăng ký')
-      await click(fresh, 'Khám phá MediCare+')
       await see(fresh, 'Đặt lịch khám')
       await shot(fresh, 'patient-new')
       await click(fresh, 'Đặt lịch khám')
@@ -569,7 +668,8 @@ const shot = async (p, name) => {
       'Web sample, checkin, call, skip, requeue, reconnect, draft recovery, citations, results, reminders, follow-up, shift replacement, weekly shifts, waitlist passed',
     )
   } catch (e) {
-    for (const p of pages) console.log((await p.locator('body').innerText()).slice(0, 670))
+    if (!process.argv.includes('--access'))
+      for (const p of pages) console.log((await p.locator('body').innerText()).slice(0, 670))
     console.log(errors)
     throw e
   } finally {

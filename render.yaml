@@ -6,7 +6,7 @@ services:
     region: singapore
     branch: main
     autoDeployTrigger: commit
-    buildCommand: npm ci --prefix server --omit=dev && npm ci --prefix mobile --include=dev && EXPO_PUBLIC_TEAM_DEMO=1 npm run export --prefix mobile
+    buildCommand: npm ci --prefix server --omit=dev && npm ci --prefix mobile --include=dev && npm run export --prefix mobile
     startCommand: node server/api.mjs
     healthCheckPath: /healthz
     envVars:
@@ -17,6 +17,4 @@ services:
       - key: TEAM_DEMO
         value: "1"
       - key: DATABASE_URL
-        sync: false
-      - key: TEAM_CODE
         sync: false

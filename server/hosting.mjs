@@ -1,19 +1,13 @@
-import { createHash, timingSafeEqual } from 'node:crypto'
+import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 
 export const team = process.env.RENDER === 'true' || process.env.TEAM_DEMO === '1'
-const secret = process.env.TEAM_CODE || ''
-if (team) {
-  if (!process.env.DATABASE_URL) throw Error('Missing DATABASE_URL for the shared demo')
-  if (secret.trim() !== secret || secret.length < 20 || secret.length > 128)
-    throw Error('Set TEAM_CODE to a private invitation code of 20–128 characters')
-}
-
-const fingerprint = (v) => createHash('sha256').update(v).digest()
-export const invited = (v) =>
-  team && typeof v === 'string' && v.length <= 128 && timingSafeEqual(fingerprint(v), fingerprint(secret))
-// Rotating the invitation also ends sessions issued with the old one.
-export const sessionHash = (value) => fingerprint(team ? secret + ':' + value : value).toString('hex')
+if (team && !process.env.DATABASE_URL) throw Error('Missing DATABASE_URL for the shared demo')
+// Hosted clients must sign in again after removal of the previous shared access mechanism.
+export const sessionHash = (value) =>
+  createHash('sha256')
+    .update(team ? 'v45:' + value : value)
+    .digest('hex')
 
 export function postgresConfig(connectionString) {
   if (!team) return { connectionString }

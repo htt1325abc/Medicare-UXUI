@@ -1,3 +1,4 @@
+import { arrival } from './arrival.mjs'
 import { team, invited, sessionHash as hash } from './hosting.mjs'
 import { records, saveDraft, closeDraft, publish } from './records.mjs'
 import { closed, offered, shiftData, advanceOffers, ensureFree, shiftAction } from './shifts.mjs'
@@ -380,6 +381,8 @@ export async function service(op, b = {}, token = '') {
     await event(a.id, u, 'sampleVisit')
     return a
   }
+  if (['issuePass', 'previewPass', 'acceptPass'].includes(op))
+    return arrival(op, b, u, { check, appointment, notify })
   if (op === 'checkin' || op === 'queueAction') {
     const a = await appointment(id)
     check(a)

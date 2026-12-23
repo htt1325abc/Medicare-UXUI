@@ -150,3 +150,11 @@ CREATE TABLE IF NOT EXISTS result_versions (
 );
 ALTER TABLE encounter_drafts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE result_versions ENABLE ROW LEVEL SECURITY;
+
+-- One active pass per appointment. The plain QR value is only returned at issue time.
+CREATE TABLE IF NOT EXISTS arrival_passes (
+ appointment int PRIMARY KEY REFERENCES appointments, slot int NOT NULL REFERENCES slots,
+ fingerprint text UNIQUE NOT NULL, expires timestamptz NOT NULL, version int NOT NULL,
+ consumed timestamptz
+);
+ALTER TABLE arrival_passes ENABLE ROW LEVEL SECURITY;

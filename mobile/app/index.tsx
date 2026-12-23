@@ -34,6 +34,7 @@ import { Shifts } from '../src/shifts'
 import { Aftercare, ReminderForm } from '../src/aftercare'
 import { Care } from '../src/care'
 import { Office } from '../src/office'
+import { Arrival } from '../src/arrival'
 import { Queue } from '../src/queue'
 import { Account } from '../src/account'
 const client = new QueryClient()
@@ -91,6 +92,7 @@ function Route({ s }: { s: string }) {
   if (s === 'shifts') return <Shifts />
   if (s === 'aftercare') return <Aftercare />
   if (s === 'reminderForm') return <ReminderForm />
+  if (s === 'arrival' || s === 'scan') return <Arrival />
   if (s === 'queue') return <Queue />
   if (
     [
@@ -191,7 +193,7 @@ function App() {
     running.current = true
     try {
       const result = await request(op, b, token || '')
-      if (token && !['tables', 'summary', 'file'].includes(op)) await refetch()
+      if (token && !['tables', 'summary', 'file', 'issuePass', 'previewPass'].includes(op)) await refetch()
       if (msg) toast(msg)
       return result
     } catch (e: any) {

@@ -47,6 +47,51 @@ const shot = async (p, name) => {
       session(360, 'Bác sĩ'),
       session(430, 'Quản trị'),
     ])
+    if (process.argv.includes('--arrival')) {
+      await click(d, 'Hàng chờ hôm nay')
+      await click(a, 'Tiếp nhận hôm nay')
+      await click(a, 'Tạo hoặc mở lịch mẫu giờ này')
+      await click(p, 'Mã tiếp nhận QR')
+      await click(p, 'Tạo mã QR')
+      await see(p, 'Tạo mã mới')
+      await shot(p, 'arrival-pass')
+      const code = await p.getByText(/^\d{5} \d{5}$/).innerText()
+      const png = await p.locator('svg[viewBox^="-4 -4"]').first().screenshot()
+      await click(a, 'Quét hoặc nhập mã')
+      await a.getByLabel('Mã tiếp nhận', { exact: true }).fill(code)
+      await click(a, 'Đối chiếu mã')
+      await see(a, 'Xác nhận cấp số')
+      await click(a, 'Dùng mã khác')
+      // Feed the actual rendered QR through the web camera path.
+      await a.evaluate(async (base64) => {
+        const img = new Image()
+        img.src = 'data:image/png;base64,' + base64
+        await img.decode()
+        const canvas = document.createElement('canvas')
+        canvas.width = canvas.height = 480
+        const g = canvas.getContext('2d')
+        g.fillStyle = 'white'
+        g.fillRect(0, 0, 480, 480)
+        const paint = () => g.drawImage(img, 37, 37, 406, 406)
+        paint()
+        navigator.mediaDevices.getUserMedia = async () => {
+          const stream = canvas.captureStream(5)
+          const timer = setInterval(() => (stream.active ? paint() : clearInterval(timer)), 200)
+          return stream
+        }
+      }, png.toString('base64'))
+      await click(a, 'Mở camera')
+      await see(a, 'Xác nhận cấp số')
+      await shot(a, 'arrival-match')
+      await click(a, 'Xác nhận cấp số')
+      await see(d, 'Gọi A-001')
+      await see(p, /Lượt đã được xử lý/)
+      await click(p, 'Về phiếu khám')
+      await see(p, 'Bạn đang đầu hàng chờ')
+      assert.deepEqual(errors, [])
+      console.log('Numeric fallback and QR camera decoding, review, single check-in and realtime passed')
+      return
+    }
     if (process.argv.includes('--large')) {
       await Promise.all([see(d, 'Hàng chờ hôm nay'), see(a, 'Tổng quan'), see(p, 'Tất cả lịch hẹn')])
       for (const [page, role] of [

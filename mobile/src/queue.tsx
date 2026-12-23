@@ -7,6 +7,7 @@ import {
   Clock3,
   DoorOpen,
   Megaphone,
+  QrCode,
   UserCheck,
   Stethoscope,
   CheckCircle2,
@@ -128,6 +129,15 @@ export function QueueTicket({ a, compact = false }: { a: Row; compact?: boolean 
         <T color="#D0F6F1" s={13}>
           {room?.name} · BS. {a.doctor_name}
         </T>
+        {d.me.role === 'patient' &&
+          a.status === 'confirmed' &&
+          a.day === d.day &&
+          arrivalDelta(a, d) >= -30 &&
+          (!q || q.state === 'withdrawn') && (
+            <Btn small kind="white" icon={QrCode} onPress={() => go('arrival', { id: a.id })}>
+              Mã tiếp nhận QR
+            </Btn>
+          )}
         {compact && (
           <Hit
             style={[row, { minHeight: 46 }]}
@@ -397,6 +407,11 @@ export function Queue() {
           </View>
         )}
       </View>
+      {admin && (
+        <Btn icon={QrCode} onPress={() => go('scan')}>
+          Quét hoặc nhập mã
+        </Btn>
+      )}
       {admin && (
         <Chips
           value={room}

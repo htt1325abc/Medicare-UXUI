@@ -29,12 +29,15 @@ if (team) {
   })
   const attempts = new Map()
   setInterval(() => attempts.clear(), 60000).unref()
-  app.use(['/api/login', '/api/teamLogin', '/api/register'], (req, res, next) => {
-    const n = (attempts.get(req.ip) || 0) + 1
-    if (n > 40) return res.status(429).json({ error: 'Hãy thử lại sau một phút.' })
-    attempts.set(req.ip, n)
-    next()
-  })
+  app.use(
+    ['/api/login', '/api/teamLogin', '/api/register', '/api/previewPass', '/api/acceptPass'],
+    (req, res, next) => {
+      const n = (attempts.get(req.ip) || 0) + 1
+      if (n > 40) return res.status(429).json({ error: 'Hãy thử lại sau một phút.' })
+      attempts.set(req.ip, n)
+      next()
+    },
+  )
 }
 app.get('/healthz', async (req, res) => {
   try {
@@ -75,7 +78,21 @@ app.post('/api/:op', async (req, res) => {
       service(op, req.body || {}, req.get('authorization')?.replace(/^Bearer /, '') || ''),
     )
     res.json(result)
-    if (!['data', 'tables', 'summary', 'file', 'doctorPhoto', 'login', 'teamLogin', 'logout', 'otp'].includes(op))
+    if (
+      ![
+        'data',
+        'tables',
+        'summary',
+        'file',
+        'doctorPhoto',
+        'previewPass',
+        'issuePass',
+        'login',
+        'teamLogin',
+        'logout',
+        'otp',
+      ].includes(op)
+    )
       for (const c of ws.clients) if (c.user && c.readyState === 1) c.send('refresh')
   } catch (e) {
     if (e.code === '23505')
